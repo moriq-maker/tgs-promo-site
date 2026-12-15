@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<!-- viewport-fit=cover：ノッチ端末でも筐体を画面いっぱいに出す（内側は safe-area で逃がす） -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230b0e14'/%3E%3Cpath d='M8 6h16v4H8zM8 13h16v13l-8 4-8-4z' fill='%2300ffcc'/%3E%3C/svg%3E">
+<title>KRC_Games</title>
+
+<!-- ブラウザのUI（アドレスバー等）も暗色に寄せる -->
+<meta name="theme-color" content="#0b0e14">
+
+<!-- =========================================================
+     クリティカルCSS（必ずここに直接書く）
+     ---------------------------------------------------------
+     外部CSSが届くまでの間、ブラウザは既定の白を塗る。暗いサイトでは
+     これが白い閃光として見えてしまう（特に会場のような遅い回線）。
+     背景色だけは外部ファイルの到着を待てないので、HTMLに直接書く。
+     tokens.css の --bg と同じ値。片方だけ変えないこと。
+     ========================================================= -->
+<style>
+html,body{margin:0;padding:0;background:#0b0e14;color:#eef4fa}
+/* 起動幕（#boot）は最初の1フレームから画面全体を覆う黒でなければならない。
+   ui-fx.css の到着を待つと、その一瞬だけ本編が顔を出す。値は --bg と同じ。 */
+html.booting #boot{position:fixed;inset:0;z-index:9500;background:#0b0e14}
+html.booting .site-header,
+html.booting #browse{opacity:0;pointer-events:none}
+</style>
+<!-- booting は「JSが動いている」ことの証明として、必ずJSから付ける。
+     HTMLに直接書くと、JSが無効／読み込みに失敗した環境で本編が永久に
+     伏せられたままになる（黒画面のまま何も出ない）。
+     保険のタイマーも同じ理由。オープニングを待つ上限(10秒)＋演出(約7秒)より
+     長くとり、途中でスクリプトが落ちても最後には必ず本編が出るようにする。 -->
+<script>
+document.documentElement.classList.add('booting');
+setTimeout(function(){
+  var h = document.documentElement;
+  if (!h.classList.contains('booting')) return;
+  h.classList.remove('booting');
+  var b = document.getElementById('boot');
+  if (b) b.classList.add('done');
+}, 20000);
+</script>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- 実際に使うウェイトだけを取る。Noto Sans JP は和文なので1ウェイトあたり
+     124個のサブセットに分割されて配信され、ウェイトを増やすとCSSも実ファイルも
+     まるごと倍々に増える（4ウェイトだと @font-face だけで522個・CSS 122KB）。
+     Oswald=600/700、Noto Sans JP=400/700、Share Tech Mono=400 が実使用。
+     ここを増やすときは、そのぶん初期表示が重くなることを意識すること。 -->
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@600;700&family=Share+Tech+Mono&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
+<!-- アイコンは Font Awesome の webfont を読むのをやめ、使う11個だけを
+     <body> 直後のインラインSVGスプライトに埋め込んである。
+     webfont 版は CSS 19KB + woff2 274KB を11グリフのために落としていた。
+     cdnjs という外部オリジンも消えたので、会場のネットが不安定でも崩れない。 -->
+
+<link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/content.css">
+<link rel="stylesheet" href="css/core-3d.css">
+<link rel="stylesheet" href="css/ui-fx.css">
+<link rel="stylesheet" href="css/responsive.css">
+</head>
+<body>
+
+<!-- =========================================================
+     アイコンスプライト
+     ---------------------------------------------------------
+     Font Awesome Free 6.5.2 のパスデータ（Icons: CC BY 4.0 /
+     https://fontawesome.com/license/free © Fonticons, Inc.）。
+     このサイトが実際に使う11個＋フッターSNS欄用のSimple Icons 5個を持つ
+     （index-b.htmlのフッターと同じ構成に揃えた）。
+
+     使い方: <svg class="fi"><use href="#i-house"/></svg>
+     色は currentColor、大きさは font-size で決まる（CSS の .fi 参照）。
+
+     scene.js の gateTexture もここから d 属性を読んで canvas に描くので、
+     アイコンを足すときはこのスプライトに <symbol> を1つ足すだけでよい。
+     ========================================================= -->
+<svg id="icon-sprite" width="0" height="0" aria-hidden="true" style="position:absolute">
+  <symbol id="i-house" viewBox="0 0 576 512"><path d="M575.8 255.5c0 18-15 32.1-32 32.1h-32l.7 160.2c0 2.7-.2 5.4-.5 8.1V472c0 22.1-17.9 40-40 40H456c-1.1 0-2.2 0-3.3-.1c-1.4 .1-2.8 .1-4.2 .1H416 392c-22.1 0-40-17.9-40-40V448 384c0-17.7-14.3-32-32-32H256c-17.7 0-32 14.3-32 32v64 24c0 22.1-17.9 40-40 40H160 128.1c-1.5 0-3-.1-4.5-.2c-1.2 .1-2.4 .2-3.6 .2H104c-22.1 0-40-17.9-40-40V360c0-.9 0-1.9 .1-2.8V287.6H32c-18 0-32-14-32-32.1c0-9 3-17 10-24L266.4 8c7-7 15-8 22-8s15 2 21 7L564.8 231.5c8 7 12 15 11 24z"/></symbol>
+  <symbol id="i-gamepad" viewBox="0 0 640 512"><path d="M192 64C86 64 0 150 0 256S86 448 192 448H448c106 0 192-86 192-192s-86-192-192-192H192zM496 168a40 40 0 1 1 0 80 40 40 0 1 1 0-80zM392 304a40 40 0 1 1 80 0 40 40 0 1 1 -80 0zM168 200c0-13.3 10.7-24 24-24s24 10.7 24 24v32h32c13.3 0 24 10.7 24 24s-10.7 24-24 24H216v32c0 13.3-10.7 24-24 24s-24-10.7-24-24V280H136c-13.3 0-24-10.7-24-24s10.7-24 24-24h32V200z"/></symbol>
+  <symbol id="i-film" viewBox="0 0 512 512"><path d="M0 96C0 60.7 28.7 32 64 32H448c35.3 0 64 28.7 64 64V416c0 35.3-28.7 64-64 64H64c-35.3 0-64-28.7-64-64V96zM48 368v32c0 8.8 7.2 16 16 16H96c8.8 0 16-7.2 16-16V368c0-8.8-7.2-16-16-16H64c-8.8 0-16 7.2-16 16zm368-16c-8.8 0-16 7.2-16 16v32c0 8.8 7.2 16 16 16h32c8.8 0 16-7.2 16-16V368c0-8.8-7.2-16-16-16H416zM48 240v32c0 8.8 7.2 16 16 16H96c8.8 0 16-7.2 16-16V240c0-8.8-7.2-16-16-16H64c-8.8 0-16 7.2-16 16zm368-16c-8.8 0-16 7.2-16 16v32c0 8.8 7.2 16 16 16h32c8.8 0 16-7.2 16-16V240c0-8.8-7.2-16-16-16H416zM48 112v32c0 8.8 7.2 16 16 16H96c8.8 0 16-7.2 16-16V112c0-8.8-7.2-16-16-16H64c-8.8 0-16 7.2-16 16zM416 96c-8.8 0-16 7.2-16 16v32c0 8.8 7.2 16 16 16h32c8.8 0 16-7.2 16-16V112c0-8.8-7.2-16-16-16H416zM160 128v64c0 17.7 14.3 32 32 32H320c17.7 0 32-14.3 32-32V128c0-17.7-14.3-32-32-32H192c-17.7 0-32 14.3-32 32zm32 160c-17.7 0-32 14.3-32 32v64c0 17.7 14.3 32 32 32H320c17.7 0 32-14.3 32-32V320c0-17.7-14.3-32-32-32H192z"/></symbol>
+  <symbol id="i-steam" viewBox="0 0 496 512"><path d="M496 256c0 137-111.2 248-248.4 248-113.8 0-209.6-76.3-239-180.4l95.2 39.3c6.4 32.1 34.9 56.4 68.9 56.4 39.2 0 71.9-32.4 70.2-73.5l84.5-60.2c52.1 1.3 95.8-40.9 95.8-93.5 0-51.6-42-93.5-93.7-93.5s-93.7 42-93.7 93.5v1.2L176.6 279c-15.5-.9-30.7 3.4-43.5 12.1L0 236.1C10.2 108.4 117.1 8 247.6 8 384.8 8 496 119 496 256zM155.7 384.3l-30.5-12.6a52.79 52.79 0 0 0 27.2 25.8c26.9 11.2 57.8-1.6 69-28.4 5.4-13 5.5-27.3.1-40.3-5.4-13-15.5-23.2-28.5-28.6-12.9-5.4-26.7-5.2-38.9-.6l31.5 13c19.8 8.2 29.2 30.9 20.9 50.7-8.3 19.9-31 29.2-50.8 21zm173.8-129.9c-34.4 0-62.4-28-62.4-62.3s28-62.3 62.4-62.3 62.4 28 62.4 62.3-27.9 62.3-62.4 62.3zm.1-15.6c25.9 0 46.9-21 46.9-46.8 0-25.9-21-46.8-46.9-46.8s-46.9 21-46.9 46.8c.1 25.8 21.1 46.8 46.9 46.8z"/></symbol>
+  <symbol id="i-school" viewBox="0 0 640 512"><path d="M337.8 5.4C327-1.8 313-1.8 302.2 5.4L166.3 96H48C21.5 96 0 117.5 0 144V464c0 26.5 21.5 48 48 48H256V416c0-35.3 28.7-64 64-64s64 28.7 64 64v96H592c26.5 0 48-21.5 48-48V144c0-26.5-21.5-48-48-48H473.7L337.8 5.4zM96 192h32c8.8 0 16 7.2 16 16v64c0 8.8-7.2 16-16 16H96c-8.8 0-16-7.2-16-16V208c0-8.8 7.2-16 16-16zm400 16c0-8.8 7.2-16 16-16h32c8.8 0 16 7.2 16 16v64c0 8.8-7.2 16-16 16H512c-8.8 0-16-7.2-16-16V208zM96 320h32c8.8 0 16 7.2 16 16v64c0 8.8-7.2 16-16 16H96c-8.8 0-16-7.2-16-16V336c0-8.8 7.2-16 16-16zm400 16c0-8.8 7.2-16 16-16h32c8.8 0 16 7.2 16 16v64c0 8.8-7.2 16-16 16H512c-8.8 0-16-7.2-16-16V336zM232 176a88 88 0 1 1 176 0 88 88 0 1 1 -176 0zm88-48c-8.8 0-16 7.2-16 16v32c0 8.8 7.2 16 16 16h32c8.8 0 16-7.2 16-16s-7.2-16-16-16H336V144c0-8.8-7.2-16-16-16z"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 448 512"><path d="M349.4 44.6c5.9-13.7 1.5-29.7-10.6-38.5s-28.6-8-39.9 1.8l-256 224c-10 8.8-13.6 22.9-8.9 35.3S50.7 288 64 288H175.5L98.6 467.4c-5.9 13.7-1.5 29.7 10.6 38.5s28.6 8 39.9-1.8l256-224c10-8.8 13.6-22.9 8.9-35.3s-16.6-20.7-30-20.7H272.5L349.4 44.6z"/></symbol>
+  <symbol id="i-bars" viewBox="0 0 448 512"><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></symbol>
+  <symbol id="i-xmark" viewBox="0 0 384 512"><path d="M342.6 150.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0L192 210.7 86.6 105.4c-12.5-12.5-32.8-12.5-45.3 0s-12.5 32.8 0 45.3L146.7 256 41.4 361.4c-12.5 12.5-12.5 32.8 0 45.3s32.8 12.5 45.3 0L192 301.3 297.4 406.6c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L237.3 256 342.6 150.6z"/></symbol>
+  <symbol id="i-play" viewBox="0 0 384 512"><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></symbol>
+  <symbol id="i-arrow-left" viewBox="0 0 448 512"><path d="M9.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.2 288 416 288c17.7 0 32-14.3 32-32s-14.3-32-32-32l-306.7 0L214.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></symbol>
+  <symbol id="i-arrow-right-long" viewBox="0 0 512 512"><path d="M502.6 278.6c12.5-12.5 12.5-32.8 0-45.3l-128-128c-12.5-12.5-32.8-12.5-45.3 0s-12.5 32.8 0 45.3L402.7 224 32 224c-17.7 0-32 14.3-32 32s14.3 32 32 32l370.7 0-73.4 73.4c-12.5 12.5-12.5 32.8 0 45.3s32.8 12.5 45.3 0l128-128z"/></symbol>
+  <symbol id="i-satellite-dish" viewBox="0 0 512 512"><path d="M192 32c0-17.7 14.3-32 32-32C383.1 0 512 128.9 512 288c0 17.7-14.3 32-32 32s-32-14.3-32-32C448 164.3 347.7 64 224 64c-17.7 0-32-14.3-32-32zM60.6 220.6L164.7 324.7l28.4-28.4c-.7-2.6-1.1-5.4-1.1-8.3c0-17.7 14.3-32 32-32s32 14.3 32 32s-14.3 32-32 32c-2.9 0-5.6-.4-8.3-1.1l-28.4 28.4L291.4 451.4c14.5 14.5 11.8 38.8-7.3 46.3C260.5 506.9 234.9 512 208 512C93.1 512 0 418.9 0 304c0-26.9 5.1-52.5 14.4-76.1c7.5-19 31.8-21.8 46.3-7.3zM224 96c106 0 192 86 192 192c0 17.7-14.3 32-32 32s-32-14.3-32-32c0-70.7-57.3-128-128-128c-17.7 0-32-14.3-32-32s14.3-32 32-32z"/></symbol>
+  <!-- ここから下5個は Simple Icons（MIT license／https://simpleicons.org）由来。
+       フッターSNS欄（content.css）専用。viewBox は他のFont Awesome系と違い 0 0 24 24。 -->
+  <symbol id="i-instagram" viewBox="0 0 24 24"><path d="M7.0301.084c-1.2768.0602-2.1487.264-2.911.5634-.7888.3075-1.4575.72-2.1228 1.3877-.6652.6677-1.075 1.3368-1.3802 2.127-.2954.7638-.4956 1.6365-.552 2.914-.0564 1.2775-.0689 1.6882-.0626 4.947.0062 3.2586.0206 3.6671.0825 4.9473.061 1.2765.264 2.1482.5635 2.9107.308.7889.72 1.4573 1.388 2.1228.6679.6655 1.3365 1.0743 2.1285 1.38.7632.295 1.6361.4961 2.9134.552 1.2773.056 1.6884.069 4.9462.0627 3.2578-.0062 3.668-.0207 4.9478-.0814 1.28-.0607 2.147-.2652 2.9098-.5633.7889-.3086 1.4578-.72 2.1228-1.3881.665-.6682 1.0745-1.3378 1.3795-2.1284.2957-.7632.4966-1.636.552-2.9124.056-1.2809.0692-1.6898.063-4.948-.0063-3.2583-.021-3.6668-.0817-4.9465-.0607-1.2797-.264-2.1487-.5633-2.9117-.3084-.7889-.72-1.4568-1.3876-2.1228C21.2982 1.33 20.628.9208 19.8378.6165 19.074.321 18.2017.1197 16.9244.0645 15.6471.0093 15.236-.005 11.977.0014 8.718.0076 8.31.0215 7.0301.0839m.1402 21.6932c-1.17-.0509-1.8053-.2453-2.2287-.408-.5606-.216-.96-.4771-1.3819-.895-.422-.4178-.6811-.8186-.9-1.378-.1644-.4234-.3624-1.058-.4171-2.228-.0595-1.2645-.072-1.6442-.079-4.848-.007-3.2037.0053-3.583.0607-4.848.05-1.169.2456-1.805.408-2.2282.216-.5613.4762-.96.895-1.3816.4188-.4217.8184-.6814 1.3783-.9003.423-.1651 1.0575-.3614 2.227-.4171 1.2655-.06 1.6447-.072 4.848-.079 3.2033-.007 3.5835.005 4.8495.0608 1.169.0508 1.8053.2445 2.228.408.5608.216.96.4754 1.3816.895.4217.4194.6816.8176.9005 1.3787.1653.4217.3617 1.056.4169 2.2263.0602 1.2655.0739 1.645.0796 4.848.0058 3.203-.0055 3.5834-.061 4.848-.051 1.17-.245 1.8055-.408 2.2294-.216.5604-.4763.96-.8954 1.3814-.419.4215-.8181.6811-1.3783.9-.4224.1649-1.0577.3617-2.2262.4174-1.2656.0595-1.6448.072-4.8493.079-3.2045.007-3.5825-.006-4.848-.0608M16.953 5.5864A1.44 1.44 0 1 0 18.39 4.144a1.44 1.44 0 0 0-1.437 1.4424M5.8385 12.012c.0067 3.4032 2.7706 6.1557 6.173 6.1493 3.4026-.0065 6.157-2.7701 6.1506-6.1733-.0065-3.4032-2.771-6.1565-6.174-6.1498-3.403.0067-6.156 2.771-6.1496 6.1738M8 12.0077a4 4 0 1 1 4.008 3.9921A3.9996 3.9996 0 0 1 8 12.0077"/></symbol>
+  <symbol id="i-line" viewBox="0 0 24 24"><path d="M19.365 9.863c.349 0 .63.285.63.631 0 .345-.281.63-.63.63H17.61v1.125h1.755c.349 0 .63.283.63.63 0 .344-.281.629-.63.629h-2.386c-.345 0-.627-.285-.627-.629V8.108c0-.345.282-.63.63-.63h2.386c.346 0 .627.285.627.63 0 .349-.281.63-.63.63H17.61v1.125h1.755zm-3.855 3.016c0 .27-.174.51-.432.596-.064.021-.133.031-.199.031-.211 0-.391-.09-.51-.25l-2.443-3.317v2.94c0 .344-.279.629-.631.629-.346 0-.626-.285-.626-.629V8.108c0-.27.173-.51.43-.595.06-.023.136-.033.194-.033.195 0 .375.104.495.254l2.462 3.33V8.108c0-.345.282-.63.63-.63.345 0 .63.285.63.63v4.771zm-5.741 0c0 .344-.282.629-.631.629-.345 0-.627-.285-.627-.629V8.108c0-.345.282-.63.63-.63.346 0 .628.285.628.63v4.771zm-2.466.629H4.917c-.345 0-.63-.285-.63-.629V8.108c0-.345.285-.63.63-.63.348 0 .63.285.63.63v4.141h1.756c.348 0 .629.283.629.63 0 .344-.282.629-.629.629M24 10.314C24 4.943 18.615.572 12 .572S0 4.943 0 10.314c0 4.811 4.27 8.842 10.035 9.608.391.082.923.258 1.058.59.12.301.079.766.038 1.08l-.164 1.02c-.045.301-.24 1.186 1.049.645 1.291-.539 6.916-4.078 9.436-6.975C23.176 14.393 24 12.458 24 10.314"/></symbol>
+  <symbol id="i-tiktok" viewBox="0 0 24 24"><path d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z"/></symbol>
+  <symbol id="i-youtube" viewBox="0 0 24 24"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M14.234 10.162 22.977 0h-2.072l-7.591 8.824L7.251 0H.258l9.168 13.343L.258 24H2.33l8.016-9.318L16.749 24h6.993zm-2.837 3.299-.929-1.329L3.076 1.56h3.182l5.965 8.532.929 1.329 7.754 11.09h-3.182z"/></symbol>
+  <!-- ここから下10個は自作の線画アイコン（学生作品一覧のジャンルピッカー用、
+       依頼：カラー絵文字から白黒のアイコンに変更）。viewBox 0 0 24 24。
+       塗り（fill）は.fiのfill:currentColor任せ、線が要る部分だけ個別に
+       stroke="currentColor"を指定している。 -->
+  <symbol id="i-g-action" viewBox="0 0 24 24"><polygon points="13,2 5,13 11,13 9,22 19,10 12,10"/></symbol>
+  <symbol id="i-g-adventure" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.6"/><polygon points="12,6 14.5,12 12,18 9.5,12"/></symbol>
+  <symbol id="i-g-rpg" viewBox="0 0 24 24"><path d="M12 2 20 5 20 12 12 22 4 12 4 5 Z"/></symbol>
+  <symbol id="i-g-shooting" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="2"/><line x1="12" y1="1" x2="12" y2="5" stroke="currentColor" stroke-width="1.6"/><line x1="12" y1="19" x2="12" y2="23" stroke="currentColor" stroke-width="1.6"/><line x1="1" y1="12" x2="5" y2="12" stroke="currentColor" stroke-width="1.6"/><line x1="19" y1="12" x2="23" y2="12" stroke="currentColor" stroke-width="1.6"/></symbol>
+  <symbol id="i-g-puzzle" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="1.4"/><rect x="13" y="3" width="8" height="8" rx="1.4"/><rect x="3" y="13" width="8" height="8" rx="1.4"/><rect x="13" y="13" width="8" height="8" rx="1.4"/></symbol>
+  <symbol id="i-g-race" viewBox="0 0 24 24"><line x1="4" y1="2" x2="4" y2="22" stroke="currentColor" stroke-width="1.8"/><path d="M4 3 18 3 14 7 18 11 4 11 Z"/></symbol>
+  <symbol id="i-g-horror" viewBox="0 0 24 24"><path d="M12 3a7 7 0 0 0-7 7v11l2.3-2 2.3 2 2.4-2 2.4 2 2.3-2 2.3 2V10a7 7 0 0 0-7-7z"/></symbol>
+  <symbol id="i-g-sim" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="2"/><line x1="12" y1="1" x2="12" y2="4" stroke="currentColor" stroke-width="1.8"/><line x1="12" y1="20" x2="12" y2="23" stroke="currentColor" stroke-width="1.8"/><line x1="1" y1="12" x2="4" y2="12" stroke="currentColor" stroke-width="1.8"/><line x1="20" y1="12" x2="23" y2="12" stroke="currentColor" stroke-width="1.8"/></symbol>
+  <symbol id="i-g-music" viewBox="0 0 24 24"><circle cx="7" cy="18" r="3"/><line x1="10" y1="18" x2="10" y2="4" stroke="currentColor" stroke-width="1.8"/><line x1="10" y1="4" x2="18" y2="6" stroke="currentColor" stroke-width="1.8"/></symbol>
+  <symbol id="i-g-board" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><polygon points="12,8 15,13 12,18 9,13"/></symbol>
+</svg>
+
+<!-- ========== ブート ========== -->
+<!-- 起動幕。スキップは #opening-skip に一本化したので、ここにボタンは置かない
+     （幕が溶けるまでの0.9秒、旧SKIPと新SKIPが二重に見えていた） -->
+<div id="boot">
+  <!-- スプラッシュ画面のイメージ（img/スプラッシュアニメーション.png）を再現。
+       画像そのものは使わず、ヘッダーと同じロゴ（krc_logo.svg）で組んだ
+       （依頼：ヘッダーと統一）。四隅の装飾は #boot-frame 側に分離した
+       （下記コメント参照）。#boot は縦方向センタリングのflexにしてある。 -->
+  <div class="boot-logo">KRC_GAMES</div>
+  <div class="boot-plate">
+    <img src="img/krc_logo.svg" alt="専門学校 国際理工カレッジ">
+  </div>
+</div>
+
+<!-- 四隅の水色ブラケット・ダイヤル・スケール・斜め動線（#boot-frame）は
+     全て削除（依頼）。main.js側のboard()/eject()が$('#boot-frame')に
+     .landedを付け外ししているが、null安全（if(bootFrameEl)）になって
+     いるので要素ごと無くしても無改修で問題ない。 -->
+
+<!-- オープニング再生中だけ出るスキップ。#boot とは別物（起動画面より後に出る） -->
+<button id="opening-skip" type="button" aria-label="オープニングをスキップ">
+  SKIP <svg class="fi" aria-hidden="true"><use href="#i-play"/></svg>
+</button>
+
+<!-- スプラッシュのシャッター（2Dの扉）は3Dの壁（splashWallGroup、scene.js）
+     に置き換わったため、今は使っていない（resetSplashShutter()で常に
+     非表示）。要素自体は残してあるが実質デッドUI。 -->
+<div id="splash-shutter" aria-hidden="true">
+  <div class="ss-panel left"></div>
+  <div class="ss-panel right"></div>
+</div>
+
+<!-- 煙（2D・画面下からの噴出演出）。以前は#splash-shutterの中に置いていた
+     せいで、シャッターをresetSplashShutter()で非表示にすると煙のdivごと
+     消えてしまっていた（依頼者「煙ってどうなったの？」の原因）。
+     シャッターの表示状態と無関係に動くよう独立させた。 -->
+<div id="splash-smoke-2d" class="ss-smoke" aria-hidden="true"></div>
+
+<!-- 両目の閃光（依頼：img/ロボット演出/7.png＝画面全体ではなく目の位置だけに
+     赤い光点＋横フレアが乗る）。scene.js が3D側の目（右目は常設、左目は
+     演出専用）のワールド座標を毎フレーム画面座標へ投影し、この2要素を
+     その位置へ動かす。#opening-logo と同じく要素が無ければ何もしない設計。 -->
+<div id="eye-flare" aria-hidden="true">
+  <div class="ef ef-r"><i class="ef-v"></i></div>
+  <div class="ef ef-l"><i class="ef-v"></i></div>
+</div>
+
+<!-- 決めカット（FINALE）の校名ロゴは削除（依頼）。ロゴは起動画面
+     （#boot .boot-plate）側で最初に見せる形に一本化した。scene.js の
+     showOpeningLogo/hideOpeningLogo は #opening-logo が無ければ黙って
+     何もしない設計（要素なしでも演出は成立する）ので、JS側は無改修。 -->
+
+<!-- ========== 背景 3D / 2Dフォールバック ========== -->
+<canvas id="bg3d" aria-hidden="true"></canvas>
+<canvas id="bg2d" aria-hidden="true"></canvas>
+<div class="scanlines" aria-hidden="true"></div>
+
+<!-- 画面をなぞって視点を回すための面。コックピットUIより奥に敷く（詳細はCSS） -->
+<div id="look-layer" aria-hidden="true"></div>
+
+<!-- ========== コックピット筐体 ========== -->
+<div id="cockpit" aria-hidden="true">
+  <div class="glass"></div>
+  <div class="lines"></div>
+  <div class="sweep"></div>
+  <div class="pillar"></div>
+  <div class="pillar r"></div>
+  <div class="bar top"></div>
+  <div class="bar bottom"></div>
+  <div class="hud tl">[UNIT: KRC-01]<br>[PILOT: <b>VISITOR</b>]<br>[SYS: <b>ONLINE</b>]</div>
+  <div class="hud tr">[LOC: MAKUHARI MESSE]<br>[T: <b id="hud-clock">--:--:--</b>]<br>[MODE: <b id="hud-mode">CRUISE</b>]</div>
+  <div class="hud bl">
+    <canvas id="radar" width="132" height="132" aria-hidden="true"></canvas>
+    [SCORE <b id="hud-score">0</b>] [KILL <b id="hud-kill">0</b>]
+  </div>
+  <div class="hud br">
+    [TGT: <b id="hud-target">—</b>]<br>
+    <!-- 操作説明は入力装置で入れ替える（body.touch でCSSが切り替え） -->
+    <span class="help-pointer">[MOVE] カーソル＝照準（画面端で首を振る）<br>[CLICK] 攻撃／ページを開く</span>
+    <span class="help-touch">[DRAG / STICK] 視線<br>[TAP / FIRE] 攻撃</span>
+  </div>
+  <!-- 視界のスケール目盛り（バイザー越しに見ている感） -->
+  <div class="visor-scale l" aria-hidden="true"></div>
+  <div class="visor-scale r" aria-hidden="true"></div>
+  <!-- CONTENT / MENU BAR のボタンは削除した。スマホでは下端の帯を3つで分け合うと
+       どれも指より小さくなり、いちばん押したい「降りる」が押せなかった。帯は降りる
+       ボタンだけで使う。ページの開閉はゲートを撃つ／✕ ボタン、PCなら [C] [M] で足りる。
+       キー表記はタッチ端末では意味がないので .key ごとCSSで隠す -->
+  <button id="eject-btn" type="button" aria-label="ロボットから降りる">
+    <span class="ja">降りる</span>
+    <span class="en">EJECT<span class="key"> [ESC]</span></span>
+  </button>
+  <div id="stick-zone" aria-hidden="true">
+    <div id="stick-base"><div id="stick-knob"></div></div>
+  </div>
+</div>
+<!-- 照準と射撃ボタンは #cockpit の外に置く。
+     #cockpit は z-index:70 で積み重ねの文脈を作るため、中に入れると
+     開いたページ（#panel.holo は z-index:8100）の下に潜って押せなくなる。 -->
+<div id="reticle" aria-hidden="true">
+  <!-- ロボットカーソル.png のイメージ（依頼）：PC版のカーソル照準（#cur-ring）
+       と揃えて、外側に回転する破線リングを足した。#cur-ringの.spinと同じ
+       仕組み（@keyframes spinはui-fx.css）をそのまま使い回している。 -->
+  <svg viewBox="0 0 48 48">
+    <g class="spin"><circle class="rr2" cx="24" cy="24" r="20" fill="none" stroke-dasharray="3 5"/></g>
+    <circle class="rr" cx="24" cy="24" r="14" fill="none"/>
+    <path class="tick" d="M24 2v9M24 37v9M2 24h9M37 24h9" fill="none"/>
+    <circle class="cd" cx="24" cy="24" r="1.8"/>
+  </svg>
+</div>
+<button id="fire-btn" type="button" aria-label="射撃">
+  <span class="ring"></span><span class="lbl">FIRE</span>
+</button>
+<!-- 搭乗直後だけ出す操作案内。文言はmain.jsのshowBoardHint()がisTouchで
+     出し分ける（PC＝「クリックして攻撃」／タッチ＝「FIREボタンをタップ」）。
+     初弾を撃つ（strike()が走る）と自動で消える（clearBoardHint()）。 -->
+<div id="board-hint" aria-hidden="true"></div>
+<!-- バイザー被膜：走査線と粒子ノイズ。ページの上にも薄くかぶせて
+     「機体のスクリーン越しに見ている」画にする（[V]で切替） -->
+<div id="visor" aria-hidden="true"><span class="grain"></span><span class="scan"></span></div>
+<!-- ページより手前に描く射撃エフェクト（弾道・着弾・火花） -->
+<div id="fx-layer" aria-hidden="true"></div>
+<div id="noise" aria-hidden="true"></div>
+<div id="flash" aria-hidden="true"></div>
+<!-- 緊急発進の予兆（試験実装）。搭乗ボタン([data-board])を押した瞬間に
+     #emergency.onが一瞬点灯し、そのまま既存の#board搭乗シーケンスへ
+     つながる。以前は10秒操作なしの自動トリガーだったが、自動搭乗は撤去して
+     ボタン押下時のみに変更（依頼）。main.jsのboardWithBreak()参照。 -->
+<div id="emergency" aria-hidden="true"><p id="emergency-text">EMERGENCY</p></div>
+<!-- 「このプロモサイト自体を壊す」演出（試験実装）。#emergencyと同時に
+     body.site-breakingが付き、①この#site-crackが画面全体にひびを走らせ、
+     ②実際に見えている#browse（ヘッダー・ヒーローなど本物のDOM）自体が
+     core-3d.cssのsiteBreakTearアニメで裂けて落下する。main.jsの
+     boardWithBreak()参照。 -->
+<div id="site-crack" aria-hidden="true"></div>
+<div id="board" aria-hidden="true"><p id="board-text"></p></div>
+<div id="toast" role="status"></div>
+
+<!-- ========== カーソル ========== -->
+<div class="cursor" id="cur-ring" aria-hidden="true">
+  <svg viewBox="0 0 40 40">
+    <g class="spin"><circle class="rr" cx="20" cy="20" r="17" stroke-dasharray="4 6"/></g>
+    <path class="tick" d="M20 1v7M20 32v7M1 20h7M32 20h7" fill="none"/>
+  </svg>
+</div>
+<div class="cursor" id="cur-dot" aria-hidden="true"></div>
+<div class="cursor" id="cur-label" aria-hidden="true">TARGET LOCK</div>
+
+<!-- ========== 遷移ワイプ ========== -->
+<div id="wipe" aria-hidden="true"><div class="wl" id="wipe-label"></div></div>
+
+<!-- ========== ヘッダー ========== -->
+<header class="site-header" id="header">
+  <a class="brand brand-logo" href="#" data-view="home" aria-label="専門学校 国際理工カレッジ ／ ホーム">
+    <img class="brand-name" src="img/krc_logo.svg" alt="専門学校 国際理工カレッジ">
+  </a>
+  <nav class="nav" id="nav">
+    <a href="#" data-view="home" style="--nc:var(--c-home)" class="active"><svg class="fi"><use href="#i-house"/></svg><span><span class="en">01 / Home</span><span class="jp">ホーム</span></span></a>
+    <a href="#" data-view="games" style="--nc:var(--c-games)"><svg class="fi"><use href="#i-gamepad"/></svg><span><span class="en">02 / Games</span><span class="jp">ゲーム一覧</span></span></a>
+    <a href="#" data-view="documentary" style="--nc:var(--c-documentary)"><svg class="fi"><use href="#i-film"/></svg><span><span class="en">03 / Documentary</span><span class="jp">ドキュメンタリー</span></span></a>
+    <!-- index-b.htmlと同じく学校本体サイトへの外部リンクに統一（依頼）。
+         内部のtpl-school（SCHOOLページ）自体は残っているが、ヘッダーからの
+         導線はここで外部へ切り替える。 -->
+    <a href="https://www.itc.ac.jp/" target="_blank" rel="noopener" style="--nc:var(--c-school)"><svg class="fi"><use href="#i-school"/></svg><span><span class="en">04 / School</span><span class="jp">専門学校国際理工カレッジ 公式サイト<span class="join-ext" aria-hidden="true">↗</span></span></span></a>
+  </nav>
+  <!-- 別アイコンへの差し替えではなく、3本線そのものが回転して×を形づくる
+       （依頼：「線をそのまま活用する感じ」）。開閉は #nav-toggle の
+       aria-expanded を見てCSS側で回転させる（状態管理はJS側無改修）。 -->
+  <button class="nav-toggle" id="nav-toggle" aria-label="メニュー" aria-expanded="false" aria-controls="nav">
+    <span class="burger" aria-hidden="true">
+      <span class="burger-bar"></span>
+      <span class="burger-bar"></span>
+      <span class="burger-bar"></span>
+    </span>
+  </button>
+</header>
+
+<!-- ========== ブラウズ画面 ========== -->
+<div id="browse">
+  <!-- ホームの中身（ヒーロー・ゲーム画面・メニューカード）は #tpl-home に移した。
+       ここに直接書いていたときは、搭乗すると body.cockpit #browse ごと消えて
+       パネルには出ず、「搭乗中と非搭乗でホームだけ内容が違う」状態になっていた。
+       テンプレートに入れたことで renderInto が #browse-body にもパネルにも
+       同じものを描く。搭乗中に出したくないのは搭乗ボタンだけなので、それは
+       .board-row を CSS で隠して対応している（情報設計.md §6-1）。 -->
+  <div id="browse-body"></div>
+
+  <!-- フッター直前のティッカー（横流れ文字）は削除（依頼）。 -->
+  <!-- フッターはindex-b.htmlと同じ「スターライトダイブ」デザインに統一（依頼）。
+       構成・クラス名ともindex-b.htmlのfooterをそのまま移植している。 -->
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <a class="footer-logo-link" href="#" data-view="home" aria-label="専門学校 国際理工カレッジ ／ ホーム">
+            <img class="footer-logo" src="img/krc_logo.svg" alt="専門学校 国際理工カレッジ">
+          </a>
+          <p class="mono" style="margin:.6rem 0 0">専門学校国際理工カレッジ｜東京ゲームショウ2026 出展</p>
+        </div>
+
+        <!-- フッダー.png のイメージ（依頼）：ヘッダーと同じ01〜04の並び・
+             アイコン・EN/JP2段ラベルを、枠付きの帯にして再掲する。 -->
+        <nav class="footer-navbox" aria-label="サイト内">
+          <a href="#" data-view="home" style="--nc:var(--c-home)"><svg class="fi" aria-hidden="true"><use href="#i-house"/></svg><span><span class="en">01 / HOME</span><span class="jp">ホーム</span></span></a>
+          <a href="#" data-view="games" style="--nc:var(--c-games)"><svg class="fi" aria-hidden="true"><use href="#i-gamepad"/></svg><span><span class="en">02 / GAMES</span><span class="jp">ゲーム一覧</span></span></a>
+          <a href="#" data-view="documentary" style="--nc:var(--c-documentary)"><svg class="fi" aria-hidden="true"><use href="#i-film"/></svg><span><span class="en">03 / DOCUMENTARY</span><span class="jp">ドキュメンタリー</span></span></a>
+          <a href="https://www.itc.ac.jp/" target="_blank" rel="noopener" style="--nc:var(--c-school)"><svg class="fi" aria-hidden="true"><use href="#i-school"/></svg><span><span class="en">04 / SCHOOL</span><span class="jp">専門学校国際理工カレッジ 公式ホームページ<span class="join-ext" aria-hidden="true">↗</span></span></span></a>
+        </nav>
+
+        <!-- 学校公式SNSアカウント。確定したものだけ<a>で実リンクにする。 -->
+        <div class="footer-sns" aria-label="SNS">
+          <a class="sns-btn sns-instagram" href="https://www.instagram.com/kokusairikou/" target="_blank" rel="noopener noreferrer" title="Instagram" aria-label="Instagram（@kokusairikou）"><svg class="fi" aria-hidden="true"><use href="#i-instagram"/></svg></a>
+          <a class="sns-btn sns-line" href="https://page.line.me/950jscvv?oat_content=url&openQrModal=true" target="_blank" rel="noopener noreferrer" title="LINE" aria-label="LINE"><svg class="fi" aria-hidden="true"><use href="#i-line"/></svg></a>
+          <a class="sns-btn sns-tiktok" href="https://www.tiktok.com/@krckokusairiko" target="_blank" rel="noopener noreferrer" title="TikTok" aria-label="TikTok（@krckokusairiko）"><svg class="fi" aria-hidden="true"><use href="#i-tiktok"/></svg></a>
+          <a class="sns-btn sns-youtube" href="https://www.youtube.com/@KRCathome" target="_blank" rel="noopener noreferrer" title="YouTube" aria-label="YouTube（@KRCathome）"><svg class="fi" aria-hidden="true"><use href="#i-youtube"/></svg></a>
+          <a class="sns-btn sns-x" href="https://x.com/kokusairikou" target="_blank" rel="noopener noreferrer" title="X" aria-label="X（@kokusairikou）"><svg class="fi" aria-hidden="true"><use href="#i-x"/></svg></a>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <p class="mono">© 2026 KOKUSAI RIKO COLLEGE</p>
+      </div>
+    </div>
+  </footer>
+</div>
+
+<!-- ========== コックピット内コンテンツパネル ========== -->
+<div id="panel" aria-live="polite">
+  <button id="panel-close" type="button" aria-label="閉じる">✕</button>
+  <!-- 「サイトを壊していく」演出（試験実装）用のひびオーバーレイ。
+       #panel-body（ページ中身）とは独立した固定要素なので、ページを
+       ロード・差し替えしても消えず、main.js の panelDamage に応じて
+       #panel の dmg-1〜3 クラスで濃さが変わる。 -->
+  <div id="panel-cracks" aria-hidden="true"></div>
+  <div id="panel-body"></div>
+</div>
+
+<!-- ========== 各ビューの内容（ブラウズ／コックピット共用） ========== -->
+<template id="tpl-home">
+  <!-- ファーストビュー。ブラウズでも搭乗中でも同じものが出る（情報設計.md §6-1
+       「どちらのモードでも同じ情報に到達できる」）。id を持たせると、ブラウズ側の
+       #browse-body とパネルに同時に描かれたときに重複するので、すべてクラスで扱う。 -->
+  <section class="view">
+    <div class="container hero-grid">
+      <!-- ファーストビュー本体（コピー＋搭乗ボタン）をひとまとめにして .hero-fv に。
+           スマホ幅では画面の残り高さいっぱいに広げ、搭乗ボタンを下端に固定する
+           （情報設計.md §3／ボード下は「学生クリエイターの挑戦」以降なので
+           スクロールしないと見えなくなる）。デスクトップでは通常の縦積みと
+           見た目は変わらない。 -->
+      <div class="hero-fv">
+        <div class="hero-copy">
+          <div class="hero-top">
+            <span class="eyebrow reveal">TOKYO GAME SHOW 2026</span>
+            <!-- ここにあった [SYS: ONLINE] [LOC: MAKUHARI MESSE] [STATUS: STANDBY]
+                 [REC: 2026.09] は削除した（情報設計.md §8-4）。すべて値の変わらない
+                 飾りだが、来訪者が最初に知りたい「いつ・どこ」がこの飾りの中にしか
+                 存在しない状態になっていた。同じ位置に会期・会場・出展数を事実として
+                 置き直すのは §3 の作業。 -->
+
+          </div>
+
+          <h1 class="display reveal">
+            <span class="jp">つくる<span class="hl-passion">情熱</span>を。</span><br>
+            <span class="tgs-big">TGS2026<span class="dot">.</span></span>
+          </h1>
+        </div>
+        <!-- ヒーロー側の搭乗ボタンは削除（依頼）。搭乗導線は「サイト内の
+             ロボットを操れる！？」セクション側の data-board ボタン1つに
+             集約している。main.jsのクリックハンドラは data-board を持つ
+             要素ならどこにあっても拾う委譲方式なので、こちら側のJS・
+             搭乗の仕組み自体は無改修。 -->
+        <!-- 「下までスクロールでロボットに搭乗」の案内はホーム最後の方
+             （JOIN US＝⑦とスクロール連動チャット＝⑧の間）へ移設（依頼）。
+             board-hint-sec を参照。 -->
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ==========================================================
+       ホーム並び替え（依頼：img/ホーム順番/ の1〜11.png＋動画.png／準備中.png
+       を参照）。番号は依頼メッセージの①〜⑨に対応。参照画像そのものは
+       レイアウト・順番の指示だけなので埋め込まず（1〜9.png・11.pngは
+       不使用）、動画.png／準備中.pngだけは「今はまだ無いので代わりに
+       使う」プレースホルダーとして明示的に指定されているのでそのまま使う。
+       背景は①（ヒーロー）と⑦（JOIN US）以外、cta-band（幕張メッセで
+       待ってる。）と同じ共有背景（.manifest-sec等と同じ::beforeグループ、
+       content.css）に統一している。
+       ========================================================== -->
+
+  <!-- 「学生クリエイターの挑戦」。以前は⑥の3本セットの先頭だったが、
+       出展ブース内容説明の上に移動（依頼）。中身は変更なし。 -->
+  <section class="sec sec-tint manifest-sec" style="--cc:var(--c-home)">
+    <div class="container">
+      <span class="eyebrow reveal">ABOUT</span>
+      <h2 class="reveal">学生クリエイター達の挑戦</h2>
+      <div class="manifest-body reveal">
+        <p>これまで教室で眠っていた作品を<br>外へ持ち出します。</p>
+        <p>企画も、プログラムも、<br>全て、学生の手でつくりました。</p>
+        <p>つくっただけでは、まだ半分。<br>遊んでくれる人がいて、はじめて作品になる。<br>東京ゲームショウで。</p>
+      </div>
+      <!-- 会期・会場・出展数（index-b.html から移植、依頼）。中身は
+           home-extras.js が data/eventInfo.json とGAMESの件数から埋める。 -->
+      <dl class="b-facts reveal" data-b="facts"></dl>
+    </div>
+  </section>
+
+  <!-- 新規：「国際理工カレッジ 出展ブース内容説明」（依頼、img/ホーム順番/
+       11.pngのイメージ＝見出し大きく＋説明文）。ヒーローの直後に配置し、
+       その次に「ブースでは何ができるの？」を続ける（依頼で移動）。 -->
+  <section class="sec sec-tint booth-intro-sec" style="--cc:var(--c-home)">
+    <div class="container">
+      <span class="eyebrow reveal">ABOUT THE BOOTH</span>
+      <h2 class="reveal">国際理工カレッジ 出展ブース内容説明</h2>
+      <!-- 2026-09-11変更: 右側にあった写真枠は、中身が「ダミー写真」の文字が
+           入ったプレースホルダー画像のままで公開できないため削除した
+           （実写真が用意できたら .booth-intro-media ごと戻す）。 -->
+      <div class="booth-intro-grid booth-intro-grid--solo">
+        <div class="booth-intro-body">
+          <p class="booth-intro-lead reveal">国際理工カレッジのブースでは、ゲームクリエイター科の学生が制作したオリジナルゲームを展示。実際にプレイして体験できます。</p>
+          <p class="booth-intro-stat reveal">企画・プログラム・3DCG・UI・サウンド。<br><em>すべて学生が制作。</em></p>
+          <p class="booth-intro-stat-sub reveal">授業の課題ではなく、東京ゲームショウへの出展を目標に、企画から開発・ブラッシュアップまで学生自身が取り組んできた作品です。ジャンルや遊び方も作品ごとにさまざま。</p>
+          <p class="reveal">学生ならではの自由な発想から生まれたゲームを、ぜひ会場でお楽しみください。</p>
+          <p class="reveal">ブースでは制作した学生たちも参加し、ゲームの紹介や開発について直接お話しします。</p>
+          <p class="booth-intro-closing reveal">ゲーム業界を目指す学生たちが「今、何を作っているのか」。<br>その成果を、ぜひ実際に遊んで確かめてみてください。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 「ブースでは何ができるの？」は削除（依頼）。代わりに、ゲーム紹介を
+       並べていくための見出し付きリストにした。今は「ロボゲームのプレイ
+       動画」が1件目。今後.games-showcase-itemを増やしていくだけで
+       並んでいく形にしてある（依頼：「その下にゲーム紹介が並んでいく
+       感じ」）。 -->
+  <section class="sec sec-tint games-showcase-sec" style="--cc:var(--c-home)">
+    <div class="container">
+      <span class="eyebrow reveal">GAMES</span>
+      <h2 class="games-showcase-h2 reveal">学生たちの作成したゲーム紹介</h2>
+      <div class="games-showcase-list">
+        <!-- 1件目：ロボゲーム。2026-09-11変更: 公開用の軽量版動画を用意できない
+             ため、プレイ動画（video/games/Roboge25TGS.mp4・48MB）をやめて
+             その poster に使っていた静止画に差し替えた。 -->
+        <div class="games-showcase-item reveal">
+          <h3>ロボゲームの紹介</h3>
+          <p class="lead">このロボットを操縦するゲームの画面です。</p>
+          <div class="flagship-media">
+            <img src="img/tekki-poster.webp" alt="ロボゲームのゲーム画面" loading="lazy" decoding="async">
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ③開発者の声（1つ目）。中身・演出は既存のまま（意見1.png・意見2.png
+       のイメージで作った voice-stage）、位置だけこのグループの3番目に。 -->
+  <section class="sec sec-tint quiet-sec" style="--cc:var(--c-home)">
+    <div class="container">
+      <span class="eyebrow reveal">STUDENTS</span>
+      <h2 class="reveal">~開発者の声~</h2>
+    </div>
+    <div class="container voice-wrap" data-voice="student"></div>
+    <div class="container"><div class="hud-divider"></div></div>
+    <div class="container voice-wrap voice-reverse" data-voice="teacher"></div>
+  </section>
+
+  <!-- ④他の作品への回遊。2026-09-11変更: ここにあった「他のゲームの紹介
+       まとめ動画」は公開までに用意できないため、動画準備中のプレースホルダー
+       （img/ホーム順番/動画.png）ごと削除し、回遊ボタンだけを残した。 -->
+  <section class="sec sec-tint other-games-sec" style="--cc:var(--c-games)">
+    <div class="container">
+      <span class="eyebrow reveal">OTHER GAMES</span>
+      <h2 class="reveal">他の学生たちの作品</h2>
+      <p class="lead reveal">出展作品は全部で<span data-count="games" data-label="%d 本">26 本</span>。ジャンルからも探せます。</p>
+      <div class="btn-row">
+        <a class="btn" href="#" data-view="games" style="--bc:var(--c-games)">他の学生たちの作品を見る</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- WHY TGS（index-b.htmlの.b-quiet/.b-copyと同じ文言。home-b.cssは
+       このページで読み込んでいないため、同じ見た目のクラスをcontent.css
+       側に新しく作ってある：.why-copy）。 -->
+  <section class="sec sec-tint why-tgs-sec" style="--cc:var(--c-home)">
+    <div class="container">
+      <span class="eyebrow reveal">WHY TGS</span>
+      <p class="why-copy reveal">作って、<br><em>プレイヤーが遊んで、作品になる。</em></p>
+      <p class="lead reveal">ぜひ遊んで、楽しんでいってください！</p>
+    </div>
+  </section>
+
+  <section class="sec sec-tint cta-band" style="--cc:var(--c-home)">
+    <div class="container cta-inner reveal">
+      <span class="eyebrow">SEE YOU AT TOKYO GAME SHOW 2026</span>
+      <h2 class="cta-title">幕張メッセで、<br>待ってる。</h2>
+      <p class="lead">学生たちがつくった熱を、会場で確かめてください。</p>
+    </div>
+  </section>
+
+  <!-- ⑦「次は、あなたが作る番です。」。①ヒーローと並んで、依頼の
+       背景統一の対象外（オープンキャンパスへの導線なので、他と同じ
+       暗い演出よりも独立した締めの面として見せる）。 -->
+  <section class="sec join-sec">
+    <div class="container">
+      <span class="eyebrow reveal">JOIN US</span>
+      <h2 class="reveal">次は、あなたが作る番です。</h2>
+      <p class="lead reveal">これらのゲームをつくった人たちも、数年前まではごくごく普通の高校生。</p>
+      <div class="btn-row reveal">
+        <a class="btn solid" href="https://www.itc.ac.jp/opencampus/" target="_blank" rel="noopener"
+           style="--bc:var(--c-school)">オープンキャンパスに申し込む <span class="join-ext" aria-hidden="true">↗</span></a>
+        <a class="btn" href="https://www.itc.ac.jp/" target="_blank" rel="noopener" style="--bc:var(--c-school)">学科について知る <span class="join-ext" aria-hidden="true">↗</span></a>
+      </div>
+      <p class="join-sub reveal">
+        <a href="https://www.itc.ac.jp/" target="_blank" rel="noopener">専門学校国際理工カレッジ 公式サイト <span class="join-ext" aria-hidden="true">↗</span></a>
+      </p>
+    </div>
+  </section>
+
+  <!-- 「スワイプでロボットに搭乗」の案内は撤去済み（過去の試験実装の名残）。
+       搭乗導線は最下部⑨の搭乗ボタン(data-board)1つに一本化している
+       （情報設計.md §5）。10秒放置での自動搭乗トリガーは撤去し、ボタンを
+       押した瞬間に緊急発進の演出（#emergency）が挟まる方式に戻した（依頼）。
+       main.js の boardWithBreak() を参照。 -->
+
+  <!-- ⑧スクロール連動チャットイントロ（index-b.htmlから移植）。以前
+       ホームから削除していたが（依頼）、今回この位置に復活。index-bの
+       現行版は崩れている（依頼原文「現在形が崩れてる」）ため、このセッション
+       序盤で直した版（背景bleed／ヘッダー被り／メッセージ欠けの3点を修正
+       済み）をそのまま使う。中身は静的マークアップ、演出はhome-extras.js
+       の mountChatIntro が付ける。 -->
+  <!-- .b-chat-bgが既にmanifest-sec等と同じ地色＋点々グリッドの背景を
+       内部で再現済み（このセッション序盤で作った設計）なので、外側に
+       .sec-tintの::beforeを重ねて二重に暗くしない。 -->
+
+  <section class="b-chat-intro" aria-label="来場者の会話">
+    <div class="b-chat-track">
+      <div class="b-chat-stage">
+        <div class="b-chat-bg" data-chat-bg aria-hidden="true"></div>
+        <div class="b-chat-bubbles">
+          <p class="b-chat-msg" data-chat-side="l">いよいよTGSだ！</p>
+          <p class="b-chat-msg" data-chat-side="r">ブース何があるん？</p>
+          <p class="b-chat-msg" data-chat-side="l">なにあのロボット！？</p>
+          <p class="b-chat-msg" data-chat-side="r">国際理工カレッジだって！</p>
+          <p class="b-chat-msg" data-chat-side="l">あんなの作れるんだ！？</p>
+          <p class="b-chat-msg" data-chat-side="r">ゲーム内で操縦できるらしいよ！</p>
+          <p class="b-chat-msg" data-chat-side="l">このサイト内でも操れるって！</p>
+          <p class="b-chat-msg" data-chat-side="r">見に行こ！</p>
+        </div>
+      </div>
+      <div class="b-chat-slot" data-chat-slot="0"></div>
+      <div class="b-chat-slot" data-chat-slot="1"></div>
+      <div class="b-chat-slot" data-chat-slot="2"></div>
+      <div class="b-chat-slot" data-chat-slot="3"></div>
+      <div class="b-chat-slot" data-chat-slot="4"></div>
+      <div class="b-chat-slot" data-chat-slot="5"></div>
+      <div class="b-chat-slot" data-chat-slot="6"></div>
+      <div class="b-chat-slot" data-chat-slot="7"></div>
+    </div>
+  </section>
+
+  <!-- ⑨「サイト内のロボットを操れる！？」（搭乗ボタン）。搭乗導線は
+       このdata-boardボタン1つに集約している（情報設計.md §5）。押すと
+       main.js の boardWithBreak() が呼ばれ、緊急発進の演出（#emergency
+       の赤フラッシュ→実サイトが裂けて落ちる）を経てboard()に入る。 -->
+
+  <section class="sec sec-tint flagship-sec" style="--cc:var(--c-home)">
+    <div class="container">
+      <span class="eyebrow reveal">FLAGSHIP</span>
+      <h2 class="reveal">サイト内のロボットを操れる！？</h2>
+      <p class="lead reveal">大迫力ロボを自由に操れます。ゲームでも、本サイト内でも！</p>
+      <div class="flagship-media reveal">
+        <img src="img/tekki-poster.webp" alt="">
+      </div>
+      <div class="btn-row board-row reveal">
+        <button class="btn btn-hero board-btn" type="button" data-board style="--bc:var(--hud-cyan)">
+          <span class="ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 2.2v1.9"/>
+              <rect x="6" y="4.1" width="12" height="10" rx="3"/>
+              <path d="M6 8.4H4.5v2.8H6M18 8.4h1.5v2.8H18"/>
+              <path d="M9.7 8.4v1.9M14.3 8.4v1.9"/>
+              <path d="M10.4 14.1v1.9M13.6 14.1v1.9"/>
+              <path d="M4.6 21.2v-1.9a3.3 3.3 0 0 1 3.3-3.3h8.2a3.3 3.3 0 0 1 3.3 3.3v1.9"/>
+            </svg>
+          </span>
+          ロボットに乗る
+        </button>
+      </div>
+    </div>
+  </section>
+</template>
+
+<template id="tpl-games">
+  <section class="sec">
+    <div class="container">
+      <!-- 見出しは renderInto の pageHeadHTML が描画（重複回避のためテンプレ側sec-headは撤去） -->
+      <!-- img/ゲーム一覧1.png・img/学生作品一覧2.png のイメージ（依頼）。
+           ジャンルをアイコンで選ぶと、そのジャンルの作品がカルーセルに
+           入れ替わる。中身は home-extras.js の mountGamesRoot が組む。
+           main.js 側のチップ式フィルタ(gameFilterHTML)・グリッド
+           (gamesGridHTML)はこのページでは使わず、ここだけの実装に置き換える。
+           2026-09-11変更: 冒頭にあった「学生ピックアップ作品／STEAM公開作品」
+           カルーセルは、掲載できるSteam作品が揃わないため削除した。 -->
+      <div class="games-block" data-games-root>
+        <h2 class="games-h2">学生作品一覧</h2>
+        <!-- 2026-09-11変更: 学年しぼりこみは、学年データが揃わないため
+             「いったん非表示」（依頼）。下の1行を戻せば復活する
+             （home-extras.js の mountGamesRoot は data-year-picker が
+             無ければ学年「すべて」のまま動く作りにしてある）。
+             <div class="genre-picker year-picker" data-year-picker></div> -->
+        <div class="genre-picker" data-genre-picker></div>
+        <p class="genre-active" data-genre-active></p>
+        <!-- 依頼：学年・ジャンルとも「すべて」のときだけ、index-b#の
+             ドキュメンタリーのような「横3枚でカードが縦にずらっと並ぶ」
+             一覧（30〜40件に増える見込みのため）。どちらか一方でも
+             絞り込まれているときは、学生ピックアップ作品と同じ1枚送り
+             カルーセルに戻す（依頼）。クラス・属性はhome-extras.js
+             mountGamesRoot が表示モードに応じて付け外しする。 -->
+        <div data-gc="genre"></div>
+      </div>
+    </div>
+  </section>
+</template>
+
+<template id="tpl-documentary">
+  <section class="sec">
+    <div class="container">
+      <!-- 見出しは pageHeadHTML が描画（重複回避のためテンプレ側sec-headは撤去） -->
+      <!-- 左：話数一覧／右：動画プレイヤー（img/ドキュメンタリー.png のイメージ、依頼）。
+           中身は home-extras.js の mountDocList が data/documentary.json から作る
+           （main.js の docCardHTML とは別の見せ方が要るため、main.js は無改修）。
+           右パネルはチャットと同じ考え方でsticky固定、左の一覧は選択中／
+           画面中央に来た行が前にせり出す。動画は外部(YouTube)へ飛ばさず、
+           このページ内の埋め込みプレイヤーで再生する。 -->
+      <div class="doc-layout" data-doc-root>
+        <div class="doc-list" data-doc-list></div>
+        <div class="doc-player-wrap">
+          <div class="doc-player" data-doc-player></div>
+          <p class="doc-player-cap" data-doc-cap></p>
+        </div>
+      </div>
+    </div>
+  </section>
+</template>
+
+<template id="tpl-school">
+  <section class="sec">
+    <div class="container">
+      <!-- 見出しは pageHeadHTML が描画（重複回避のためテンプレ側sec-headは撤去） -->
+      <!-- 学科・取り組みカードは DATA.SCHOOL から描画（fillCards） -->
+      <div class="grid-tiles" data-cards="school"></div>
+
+      <div class="hud-divider reveal" style="margin:2.4rem 0 2rem"></div>
+
+      <div class="sec-head reveal">
+        <div>
+          <span class="eyebrow">EVENTS</span>
+          <h2>説明会・オープンキャンパス</h2>
+          <div class="meta"><span data-count="schoolEvents" data-label="[EVENTS: %d]">[EVENTS: 03]</span><span class="dim">[要予約]</span></div>
+          <p class="lead">日程は確定次第更新します。参加をご希望の方はお早めに。</p>
+        </div>
+      </div>
+      <!-- 説明会日程は DATA.SCHOOL_EVENTS から描画（fillCards） -->
+      <div class="grid-tiles" data-cards="schoolEvents"></div>
+    </div>
+  </section>
+</template>
+
+<!-- =========================================================
+     three.js
+     ---------------------------------------------------------
+     本体は圧縮版(three.module.min.js)を使う。スマホ閲覧が主なので、
+     転送量とJSのパース時間を優先する。
+       非圧縮 1,272,972B（転送255KB） → 圧縮 670,681B（転送167KB）
+     デバッグ時にスタックトレースを読みたくなったら、末尾の .min を外せば
+     非圧縮版に戻せる（addons側は import "three" 経由なので追従する）。
+     addons は5本あわせても転送30KB程度なので、そのまま非圧縮で読む。
+     ========================================================= -->
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+
+<!-- three.js本体はスクリプトの中で最も大きい。scene.js が読まれて import が
+     見つかるのを待たず、HTMLを読んだ時点で取りに行かせる（回線の遅い端末ほど
+     オープニング開始が早まる）。importmap の "three" と同じURLを書くこと。
+     食い違うと同じライブラリを2回落とすだけになる。 -->
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js" crossorigin>
+
+<!-- 掲載データ定義（コンテンツ層 / ブロック12）。UIレイヤーより先に読み込む -->
+<script src="data.js"></script>
+<!-- GSAP はオープニングのカット割りに使う。会場でCDNが落ちても演出が止まらないよう
+     リポジトリに同梱して自前配信する（外部オリジンを増やさない）。 -->
+<script src="js/vendor/gsap.min.js"></script>
+<script src="js/ui/main.js"></script>
+<!-- index-b.html から移植した「チャットイントロ」「会期・会場・出展数」だけを
+     持つ追加スクリプト（依頼）。main.js には触れていない。 -->
+<script src="js/ui/home-extras.js"></script>
+<script type="module" src="js/core/scene.js"></script>
+</body>
+</html>

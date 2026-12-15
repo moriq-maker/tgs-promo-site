@@ -1,0 +1,396 @@
+/* =========================================================
+   7. カーソル（シューティング風）
+   ========================================================= */
+/* OSの矢印カーソルは消し、#cur-ring（＝照準）だけを見せる。
+   判定は body.touch に一本化する。メディアクエリ (hover:hover) and
+   (pointer:fine) で切っていたときは、タッチ対応のノートPCでこれが効かず、
+   矢印カーソルと照準の2つが並んで見えていた。 */
+body:not(.touch),body:not(.touch) a,body:not(.touch) button,body:not(.touch) .hud-card,body:not(.touch) input{cursor:none}
+/* z-index は起動幕(#boot 9500)とSKIP(9600)より上。OSの矢印は cursor:none で
+   消してあるので、幕の下に潜らせると起動画面でポインタが完全に見えなくなる。 */
+.cursor{position:fixed;top:0;left:0;z-index:9700;pointer-events:none;will-change:transform}
+#cur-dot{width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:var(--hud-cyan);box-shadow:0 0 12px var(--hud-cyan);transition:opacity .18s var(--ease-out)}
+#cur-ring{width:38px;height:38px;margin:-19px 0 0 -19px;transition:width .25s var(--ease-out),height .25s var(--ease-out),margin .25s var(--ease-out),opacity .18s var(--ease-out)}
+#cur-ring svg{width:100%;height:100%;overflow:visible}
+#cur-ring .rr{fill:none;stroke:var(--hud-cyan);stroke-width:1.2;opacity:.9}
+#cur-ring .tick{stroke:var(--hud-cyan);stroke-width:1.4}
+#cur-ring .spin{transform-origin:50% 50%;animation:spin 8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+body.aiming #cur-ring{width:74px;height:74px;margin:-37px 0 0 -37px}
+body.aiming #cur-dot{background:#fff;box-shadow:0 0 18px var(--hud-cyan)}
+body.cockpit #cur-ring .rr,body.cockpit #cur-ring .tick{stroke:var(--theme);transition:stroke .3s var(--ease-out)}
+body.cockpit #cur-dot{background:var(--theme);box-shadow:0 0 14px var(--theme);transition:background .3s var(--ease-out),box-shadow .3s var(--ease-out)}
+body.cockpit.recoil #cur-ring{width:98px;height:98px;margin:-49px 0 0 -49px;transition-duration:.05s}
+#cur-label{font-family:var(--font-mono);font-size:.66rem;letter-spacing:.2em;color:var(--hud-cyan);text-transform:uppercase;white-space:nowrap;transform:translate(28px,-46px);opacity:0;transition:opacity .2s}
+body.aiming #cur-label{opacity:1}
+
+.hitmark{position:fixed;z-index:8990;pointer-events:none;color:#fff;font-family:var(--font-mono);font-size:1.5rem;line-height:1;margin:-12px 0 0 -10px;animation:hitmark .45s var(--ease-out) forwards}
+@keyframes hitmark{0%{transform:scale(.4);opacity:1}100%{transform:scale(1.5);opacity:0}}
+.dmg{position:fixed;z-index:8990;pointer-events:none;font-family:var(--font-head);font-weight:600;font-size:1.15rem;color:var(--hud-amber);text-shadow:0 0 10px rgba(255,183,0,.6);animation:dmg .8s var(--ease-out) forwards}
+@keyframes dmg{0%{transform:translate(-50%,0);opacity:1}100%{transform:translate(-50%,-58px);opacity:0}}
+
+
+/* =========================================================
+   10. 遷移 / ブート
+   ========================================================= */
+#wipe{position:fixed;inset:0;z-index:8000;pointer-events:none;display:grid;place-items:center;background:var(--theme);clip-path:inset(0 0 100% 0)}
+#wipe.in{animation:wipeIn .5s var(--ease-io) forwards}
+#wipe.out{animation:wipeOut .55s var(--ease-io) forwards}
+@keyframes wipeIn{from{clip-path:inset(0 0 100% 0)}to{clip-path:inset(0 0 0 0)}}
+@keyframes wipeOut{from{clip-path:inset(0 0 0 0)}to{clip-path:inset(100% 0 0 0)}}
+#wipe .wl{font-family:var(--font-head);font-weight:700;font-size:clamp(1.4rem,5vw,3.4rem);letter-spacing:.18em;color:#04060c;opacity:0;text-transform:uppercase}
+#wipe.in .wl{animation:wlIn .5s .12s var(--ease-out) forwards}
+@keyframes wlIn{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:none}}
+.reveal{opacity:0;transform:translateY(30px);transition:opacity .9s var(--ease-out),transform .9s var(--ease-out)}
+.reveal.on{opacity:1;transform:none}
+
+/* ---------------------------------------------------------
+   起動中（幕が下りている間）
+   ---------------------------------------------------------
+   booting は <head> のインラインスクリプトが付け、revealBrowse() が外す。
+   幕（#boot）は不透明な黒で画面全体を覆うが、それだけに頼らないこと。
+   幕は 0.9 秒かけて透明になるので、その途中でページが透けて見えてしまう。
+   本編のUIは幕とは別に、ここで伏せておく。
+   （以前は幕に背景が無く、起動画面の1.4秒間ずっとページが見えていた。
+     オープニングはそのあとに始まるので、「ページが出る→消える→演出」
+     という順序になっていた） */
+html.booting .site-header,
+html.booting #browse{opacity:0;pointer-events:none}
+
+/* ---------------------------------------------------------
+   オープニング再生中
+   ---------------------------------------------------------
+   3Dのカット割りだけを見せたいので、ページ側のUIはすべて伏せる。
+   #browse は opacity で消すだけだと領域が残ってスクロールできてしまうため、
+   body 側で overflow を止める。
+   --------------------------------------------------------- */
+body.opening{overflow:hidden}
+body.opening .site-header,
+body.opening #browse{opacity:0;pointer-events:none}
+/* 搭乗ボタンはヒーローの中（#browse の内側）に移したので、
+   ここで個別に伏せる必要はなくなった。 */
+.site-header,#browse{transition:opacity .5s var(--ease-io)}
+
+/* 演出中はカーソルを出さない。
+   ・OSの矢印 … body:not(.touch) の cursor:none は body.touch（タッチ操作と
+     判定された端末）では効かないので、画面サイズや入力方式に関係なく
+     消えるよう .opening 側でも指定する。#opening-skip は自前で
+     cursor:pointer を持っているため、個別に上書きしないと矢印が出る。
+   ・照準（#cur-ring / #cur-dot / #cur-label）… display ではなく opacity で
+     消す。上のカーソル定義にある .18s のフェードがそのまま効き、
+     演出明けに何事もなく戻ってくる。
+   #cur-label は body.aiming 側と詳細度が同じ（IDひとつ＋クラスひとつ）。
+   打ち消せているのは、この行のほうがファイルの後ろにあるため。順序を
+   入れ替えると SKIP ボタンに重ねたとき TARGET LOCK の文字だけ残る。
+   タッチ端末では responsive.css が照準ごと display:none にしているので、
+   ここは何もしないのと同じ。 */
+body.opening,
+body.opening #opening-skip{cursor:none}
+body.opening #cur-ring,
+body.opening #cur-dot,
+body.opening #cur-label{opacity:0}
+
+/* ただし完全に消したままだと、SKIPボタンをどこに向けているのか分からず
+   押せない（OSの矢印も cursor:none で消えているため、手がかりが何も無い）。
+   マウス／トラックパッドが動いている間だけ照準を戻す。body.cursor-wake は
+   main.js が動きを検知して付け、一定時間動きが止まると外す。
+   演出そのものは「操作していない間はカーソルが出ない」ままなので、
+   見せたい絵は汚さない。 */
+body.opening.cursor-wake #cur-ring,
+body.opening.cursor-wake #cur-dot{opacity:1}
+/* 上の body.opening #cur-label と詳細度で並ぶだけでは打ち消せないので、
+   クラスをひとつ足して勝たせる。これでSKIPに重ねたときだけ
+   TARGET LOCK が出る（＝押せる場所だと分かる）。 */
+body.opening.cursor-wake.aiming #cur-label{opacity:1}
+
+/* 角丸のパネル型。オープニング中は他のUIが伏せてあるぶん、ここだけは
+   「押していい場所」がひと目で分かる強さを持たせる。 */
+#opening-skip{
+  position:fixed;z-index:9600;display:none;align-items:center;gap:.45em;
+  right:max(1.2rem,env(safe-area-inset-right));
+  bottom:max(1.2rem,env(safe-area-inset-bottom));
+  pointer-events:auto;font-family:var(--font-mono);font-size:.82rem;line-height:1.2;
+  letter-spacing:.26em;color:var(--hud-cyan);
+  border:2px solid var(--hud-cyan);border-radius:12px;
+  padding:.7rem 1.3rem;text-transform:uppercase;cursor:pointer;
+  background:linear-gradient(180deg,rgba(10,26,36,.92),rgba(7,13,20,.92));
+  text-shadow:0 0 12px rgba(0,255,204,.55);
+  box-shadow:0 0 18px -4px rgba(0,255,204,.45),inset 0 0 22px -12px var(--hud-cyan);
+  transition:.3s var(--ease-out);
+}
+/* letter-spacing が最後の文字の後ろにも入るので、その一文字分を戻して詰める */
+#opening-skip .fi{width:1em;filter:drop-shadow(0 0 6px rgba(0,255,204,.6));margin-left:-.26em}
+#opening-skip:hover{
+  color:#fff;border-color:#fff;
+  box-shadow:0 0 26px -2px rgba(0,255,204,.6),inset 0 0 26px -10px var(--hud-cyan);
+}
+body.opening #opening-skip{display:inline-flex}
+
+/* ---------------------------------------------------------
+   決めカットのロゴ（#opening-logo）
+   ---------------------------------------------------------
+   ヘッダーと同じ校名ロゴ画像（school-logo.svg）を、機体の頭上に出す。決めの画面に出るのは
+   これ1枚だけ（旧 #opening-title の文字は削除した）。
+   scene.js のタイムラインが 4.65秒（＝繋ぎのカメラが止まった瞬間）に .on を付ける。
+   空いた頭上へロゴが開き、0.50秒で決まる。そこから0.45秒は画面のすべてが
+   止まる（この静止が決め絵）。
+
+   ■ 大きさの決め方（ここが全部）
+   FINALE は fov40・被写体距離4.60mで画面の縦が3.35m。全高2.2mの機体が縦の66%を
+   占める。決めへ移る0.50秒で注視点を0.32m持ち上げる（scene.js の OPEN.aim ＝カメラが
+   上を向く）ので、機体は画面の下へ寄り、頭上には0.98m＝画面の縦29.1%が空く。
+   ロゴはこの余白に置く。ただし全高2.2mは Idle で測った値で、決めの構え（Guard）は
+   肩が上がるぶん機体の上端が約1.5vh高く来る（実測）。実際の下限は27.6vh。
+   絵柄の上端を2vh・高さの上限を24vh（--op-mark）としてある。絵柄の下端は拡大
+   しきった9割で24.8vh、決まった8割で23.6vh。機体まで2.8vh／4.0vh残る計算。
+   ロゴが開くのは注視点を持ち上げきったあと（scene.js 4.65秒）なので、機体が
+   まだ画面中央に居るあいだに大きいロゴが出ることはない。
+   この数字を上げるときは必ず機体の上端と一緒に確認すること。
+   fov は three.js では縦基準なので、この収まりは端末の縦横比に依らない
+   （320x568〜2560x1080で計測して、上の数字はすべて同じだった）。
+
+   school-logo.svg は余白なしの横長ロゴ（500:97、絵柄が画像いっぱい）なので、
+   logo-white.png のような透明余白の割戻しは不要。絵柄の高さは20vh（--op-mark）。
+   ただし opLogoIn は transform:scale なので、実際に画面に出る高さは中心12vhを
+   軸にscale倍される。拡大しきった9割で18vh（下端21vh）、決まった8割で16vh
+   （下端20vh）。機体上端の下限27.6vhまでまだ余裕がある。
+
+   サイズ指定は高さでなく幅で行っている（width:min(...,92vw); height:auto）。
+   height を固定して max-width で頭打ちにする方式だと、max-width が効いた瞬間に
+   height はそのままなのに width だけ縮み、絵柄が縦長に潰れて見える
+   （実測で確認済み。intrinsic-ratio に頼った「max-width が効けば height も
+   連動して縮む」という前提はこのブラウザでは成立しない）。幅を主軸にして
+   height:auto にしておけば、どちらの制約が効いても常に元の比率で縮む。
+
+   箱の高さ24vh は、絵柄の中心を12vh（＝2vh + 20vh/2）に置くための値。画像に
+   透明余白が無いので画像の中心＝絵柄の中心で、補正は不要。幅の制約（92vw）が
+   効いて絵柄が20vhより縮んだ場合、中心12vhはそのままに上下の余白が均等に増える
+   （2vh固定ではなくなるが、視覚上は箱の中央に収まって見える）。
+
+   グローは付けていない（光る演出は不要という指示のため）。機体の装甲と背景の
+   どちらに重なっても縁が立つよう、必要なら薄い暗い影だけ足すこと。 */
+#opening-logo{
+  --op-mark:20vh;                     /* 絵柄の高さ（拡大率1・幅の制約が効かないとき） */
+  position:fixed;left:0;right:0;top:0;height:24vh;z-index:9350;
+  display:none;align-items:center;justify-content:center;
+  pointer-events:none;
+}
+#opening-logo.on{display:flex;animation:opLogoLit .1s linear both}
+#opening-logo img{
+  display:block;height:auto;width:min(calc(var(--op-mark) * 5.155),92vw);
+  /* 出るのは3Dがいちばん重い瞬間（決めカットの直後）なので、拡大をコンポジタ側へ
+     逃がしておく。これが無いと、描画で詰まっているメインスレッドの巻き添えで
+     0.5秒の動きがコマ落ちする。要素は .on が付くまで display:none なので常時の負荷は無い */
+  will-change:transform;
+}
+/* 一点から拡大 → 少し詰めて決まる。0.50秒のうち0.40秒で9割まで開き（＝80%の
+   キーフレームが折り返し）、残り0.10秒で8割へ引く。
+   開きのイーズ(.35,.5,.35,1)は減速だが、頭に寄せすぎないこと。強い ease-out
+   （例 (.2,.7,.25,1)）にすると0.10秒で travel の7割が終わってしまい、残りの
+   0.30秒がじわじわ広がるだけになる＝「0.4秒で開いた」に見えない。
+   詰めのほうだけ別のイーズを当てているのは、開きと同じ減速曲線のままだと
+   「戻りかけて止まった」に見えて、決まった感じが出ないため。 */
+@keyframes opLogoIn{
+  0%  {transform:scale(.04)}
+  80% {transform:scale(.9);animation-timing-function:cubic-bezier(.5,0,.15,1)}
+  100%{transform:scale(.8)}
+}
+@keyframes opLogoLit{from{opacity:0}to{opacity:1}}
+#opening-logo.on img{animation:opLogoIn .5s cubic-bezier(.35,.5,.35,1) both}
+/* 退場はLANDの開始と同時。機体がブラウズへ戻り始めるのに合わせて上へ抜く */
+#opening-logo.on.out{animation:opLogoOut .45s var(--ease-io) forwards}
+@keyframes opLogoOut{to{opacity:0;transform:translateY(-8px)}}
+
+/* =========================================================
+   スプラッシュのシャッター（#splash-shutter）
+   ---------------------------------------------------------
+   自作SVGを2回作り直したが「ダサい」との評価だったため、依頼者の参考
+   動画（sample/video/robo.mov）から扉が閉じている瞬間のコマを切り出し、
+   左右にちょうど半分ずつ割った画像（img/splash/door-left.webp,
+   door-right.webp）をそのまま各パネルの背景にしている。半分の画像を
+   継ぎ目側（画面中央側）に密着させ、高さだけを揃えて幅は自動
+   （background-size:auto ##%）にすることで、変な引き伸ばしをせずに
+   元の比率のまま表示している。
+   .open は scene.js の buildOpeningTimeline() が1.3秒の地点で付ける。
+   transition（1.0s）だけで開ききる＝2.3秒で開ききる計算（JS側の
+   数字とこの1.0sは必ず揃えること）。
+   z-index は #opening-flash(9400)・#boot(9500) より下、3D本体（#bg3d 0）
+   より上。#boot が溶けている間はその下に隠れていて、ロゴ幕がフェード
+   すると代わりにこの閉じた扉が見える＝両者は継ぎ目なく繋がる。 */
+#splash-shutter{position:fixed;inset:0;z-index:9300;pointer-events:none;overflow:hidden;background:var(--bg)}
+.ss-panel{
+  position:absolute;top:0;bottom:0;width:50%;
+  background-repeat:no-repeat;background-size:auto 82%;background-position-y:center;
+  background-color:var(--bg);
+  transition:transform 1s var(--ease-io);
+  will-change:transform;
+}
+/* 継ぎ目（画面中央）側に画像の内側の端を密着させる。左パネルは画像の
+   右端＝扉の合わせ目側を右詰めに、右パネルは左端を左詰めに。 */
+.ss-panel.left{left:0;background-image:url("../img/splash/door-left.webp");background-position-x:right}
+.ss-panel.right{right:0;background-image:url("../img/splash/door-right.webp");background-position-x:left}
+#splash-shutter.open .ss-panel.left{transform:translateX(-100%)}
+#splash-shutter.open .ss-panel.right{transform:translateX(100%)}
+
+/* 煙。扉が開き始める瞬間にJSが使い捨てのdiv（.ss-puff）を左右2箇所から
+   足す。画面下端から発生し、下から上へ抜けながら広がって消える
+   （依頼：「左右から」「下から上に」）。
+   参考動画（robo.mov）を見ると、白く発光する蒸気ではなく、灰色〜黒の
+   もっと濃い・不透明な煙が中央で交差して一時的に機体を覆い隠していた
+   ので、白＋screenブレンドをやめて灰黒＋通常合成（不透明に見える色）に
+   作り直した。 */
+/* #splash-shutterの子ではなく独立した要素になったので、fixed+z-indexを
+   自前で持つ（以前は親のposition:fixedに乗っかっていた）。 */
+.ss-smoke{position:fixed;inset:0;z-index:9300;pointer-events:none;overflow:hidden}
+.ss-puff{
+  position:absolute;bottom:-6%;border-radius:50%;
+  /* 真円1枚だと「CGの丸」に見えるので、中心をずらした3枚の楕円を
+     重ねてシルエットを崩している（完全なCSSでの上限はここまで。
+     実写やスプライト素材があれば差し替えたほうが確実に良くなる）。 */
+  background:
+    radial-gradient(circle at 34% 38%, rgba(60,60,64,.92) 0%, rgba(60,60,64,0) 55%),
+    radial-gradient(circle at 66% 62%, rgba(40,40,44,.88) 0%, rgba(40,40,44,0) 60%),
+    radial-gradient(circle, rgba(20,20,24,.75) 0%, rgba(20,20,24,0) 72%);
+  opacity:0;filter:blur(2px);
+  transform:translate(-50%,0) scale(.3) rotate(0deg);
+  animation:ssPuff 3.4s cubic-bezier(.2,.6,.3,1) forwards;
+}
+@keyframes ssPuff{
+  0%  {opacity:0;  transform:translate(-50%,0) scale(.3) rotate(0deg)}
+  8%  {opacity:.95}
+  55% {opacity:.9;  transform:translate(calc(-50% + var(--ss-dx,0)*.4),-42vh) scale(1.5) rotate(18deg)}
+  100%{opacity:0;  transform:translate(calc(-50% + var(--ss-dx,0)),-96vh) scale(2.3) rotate(40deg)}
+}
+
+/* =========================================================
+   目のフラッシュ（#eye-flare）
+   ---------------------------------------------------------
+   参考画像（img/ロボット演出/7.png）は画面全体が赤く飛ぶのではなく、
+   両目の位置にだけ「赤い光点＋横一文字のフレア」が乗る絵だったので、
+   3Dの目（robot.eyeGlow / 演出専用の左目）のワールド座標を毎フレーム
+   スクリーン座標へ投影し、そこにこの2Dのフレアを重ねる（scene.js の
+   updateEyeFlare 参照）。位置は毎フレームJSがtransformで動かすので、
+   ここでは「原点(0,0)に置いた点を，中心に来るよう-50%,-50%する」
+   ところまでを土台にしておく。 */
+#eye-flare{position:fixed;inset:0;z-index:9450;pointer-events:none}
+.ef{position:absolute;top:0;left:0;width:0;height:0;opacity:0}
+.ef.on{opacity:1;transition:opacity .08s ease-in}
+.ef.off{opacity:0;transition:opacity .6s ease-out}
+.ef::before{
+  content:"";position:absolute;left:0;top:0;transform:translate(-50%,-50%);
+  width:10px;height:10px;border-radius:50%;
+  background:radial-gradient(circle,#fff 0%,#ff6a45 32%,#ff1a10 62%,rgba(255,20,10,0) 100%);
+  /* 依頼：「赤い目が不自然」→ フレアが大きすぎて画面に貼った絵に見えて
+     いたと判断し、暈し・線とも大きく縮めて「光源」寄りの見た目にした。 */
+  box-shadow:0 0 10px 2px rgba(255,40,20,.5), 0 0 20px 5px rgba(255,20,10,.2);
+}
+.ef::after{
+  content:"";position:absolute;left:0;top:0;transform:translate(-50%,-50%);
+  width:46px;height:1.5px;
+  background:linear-gradient(90deg,
+    rgba(255,60,40,0) 0%, rgba(255,90,55,.7) 42%,
+    #fff 50%, rgba(255,90,55,.7) 58%, rgba(255,60,40,0) 100%);
+}
+/* 十字に見えるよう縦の短いフレアも足す（横より短め・薄めにして主役は
+   横フレアのまま）。 */
+.ef-v{
+  position:absolute;left:0;top:0;transform:translate(-50%,-50%) rotate(90deg);
+  width:26px;height:1.5px;
+  background:linear-gradient(90deg,
+    rgba(255,60,40,0) 0%, rgba(255,90,55,.5) 45%,
+    #fff 50%, rgba(255,90,55,.5) 55%, rgba(255,60,40,0) 100%);
+}
+
+/* 起動幕。黒地はJSが動いているとき（html.booting）だけ敷く。
+   JS無効の環境で外すきっかけが無いまま真っ黒になるのを避けるため。
+   .done を付けた瞬間から 0.9 秒かけて溶ける＝これがフェードイン。
+   main.js 側は「オープニングの初期状態を1フレーム描いてから .done」という
+   順序で呼ぶこと。同じフレームで落とすと明るいブラウズの絵が透ける。 */
+#boot{
+  position:fixed;inset:0;z-index:9500;pointer-events:none;
+  transition:opacity .9s var(--ease-io),visibility .9s;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.4rem;
+}
+html.booting #boot{background:var(--bg)}
+#boot.done{opacity:0;visibility:hidden}
+.boot-logo{font-family:var(--font-head);font-weight:700;font-size:clamp(3.2rem,12vw,7.2rem);letter-spacing:.14em;color:transparent;-webkit-text-stroke:1.5px var(--hud-cyan);animation:bootLogo 1.6s var(--ease-out) forwards;text-transform:uppercase}
+@keyframes bootLogo{0%{letter-spacing:.6em;opacity:0}60%{opacity:1}100%{letter-spacing:.14em;opacity:1;color:#fff;-webkit-text-stroke-color:transparent}}
+/* .boot-skip（起動幕の旧SKIP）は削除。スキップは #opening-skip のみ。 */
+
+/* 校名ロゴのプレート。KRC_GAMESロゴの下に少し遅れてふわっと出す。
+   枠線は無し（依頼）。背景の暗さだけでロゴを地から浮かせる。 */
+.boot-plate{
+  padding:1.2rem 2.2rem;border-radius:10px;
+  background:rgba(11,14,20,.85);
+  opacity:0;animation:bootPlate .8s var(--ease-out) .9s forwards;
+}
+.boot-plate img{display:block;height:auto;width:clamp(280px,55vw,600px)}
+@keyframes bootPlate{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+
+/* 四隅＋ダイヤル／スケールの装飾レイヤー（#boot本体とは別要素）。
+   #boot（ロゴ）は今まで通りJS側の.doneでフェードアウトする一方、
+   こちらはCSSのanimation-delayだけで独立して長めに表示し続け、
+   オープニングでロボットが出てくるあたりまで水色が残るようにしている
+   （試し実装。JS側の正確なタイミングとは連動していない固定時間）。 */
+/* html.bootingではなく#boot-frame自体に付ける。bootingクラスは
+   revealBrowse()側でオープニング開始直後に外れてしまうため、それに
+   紐付けるとアニメ再生中にクラスが外れてスナップバック（消えかけの
+   フレームが一瞬で全開に戻る）してしまう。ページ読み込み後、一律で
+   このタイマーが進む。 */
+#boot-frame{position:fixed;inset:0;z-index:9500;pointer-events:none;animation:bootFrameOut 1.2s var(--ease-io) 7s forwards}
+/* コックピット搭乗中も水色の枠を見せる（依頼）。animation:none で上の
+   自動フェードアウト演出そのものを止め、opacity/visibilityを直接指定する
+   （アニメーション中の値はforwardsで確定し続けるため、通常のプロパティ
+   指定だけでは上書きできない＝一度アニメーションを外す必要がある）。 */
+body.cockpit #boot-frame{animation:none;opacity:1;visibility:visible}
+@keyframes bootFrameOut{to{opacity:0;visibility:hidden}}
+/* 降機した瞬間（main.js の eject()）に付ける。body.cockpit が外れると
+   素のbootFrameOutが最初から7秒かけて再生されてしまう（アニメーションは
+   animation-nameが再適用されるたびに最初から走る）ため、それより先に
+   即フェードで消す。!important は body.cockpit のルールより後に評価される
+   ことを保証するためではなく、animation自体の優先を確実に断つため。 */
+#boot-frame.landed{animation:none !important;opacity:0;visibility:hidden;transition:opacity .5s var(--ease-io)}
+
+/* 四隅の稲妻ブラケット（手描きの自作SVG、BOARDボタンのロボットアイコンと
+   同じ線描画）。1つの形をCSSのtransformで4隅ぶん反転・配置している。
+   スプラッシュ画像のネオン発光に寄せて、グラデーション（水色→黄緑）＋
+   drop-shadowの二重グローを足した。 */
+.boot-corner{
+  /* 四隅の水色ブラケットをもう少し長く（依頼：先生から指摘があったとのこと）。
+     #boot-frame ごとcockpit中（ロボットに乗った後）も表示し続けるので、
+     この一箇所を変えるだけで両方に効く。 */
+  position:absolute;width:clamp(140px,20vw,240px);height:auto;aspect-ratio:200/110;
+  filter:
+    drop-shadow(0 0 2px #eafff6)
+    drop-shadow(0 0 8px #4dffc2)
+    drop-shadow(0 0 22px rgba(60,255,190,.85))
+    drop-shadow(0 0 42px rgba(60,255,190,.45));
+  opacity:0;animation:bootCorner .6s var(--ease-out) 1.2s forwards;
+}
+@keyframes bootCorner{from{opacity:0}to{opacity:1}}
+.boot-corner.tl{top:5vh;left:4vw}
+.boot-corner.tr{top:5vh;right:4vw;transform:scaleX(-1)}
+.boot-corner.bl{bottom:5vh;left:4vw;transform:scaleY(-1)}
+.boot-corner.br{bottom:5vh;right:4vw;transform:scale(-1,-1)}
+
+/* 左右のダイヤル／スケール（試し実装、スプラッシュアニメーション2.png）。
+   コーナーと同じグラデーション・グローで統一し、少し遅れて出す。 */
+.boot-dial,.boot-scale,.boot-lines{
+  position:absolute;top:50%;transform:translateY(-50%);
+  filter:
+    drop-shadow(0 0 2px #eafff6)
+    drop-shadow(0 0 8px #4dffc2)
+    drop-shadow(0 0 20px rgba(60,255,190,.85))
+    drop-shadow(0 0 38px rgba(60,255,190,.45));
+  opacity:0;animation:bootCorner .6s var(--ease-out) 1.5s forwards;
+}
+.boot-dial{left:2vw;width:clamp(100px,11vw,150px);height:auto;stroke-width:2.6;animation:bootDialIn 1.4s var(--ease-out) 1.5s forwards, bootSpin 12s linear 2s infinite}
+.boot-scale{right:2vw;width:clamp(56px,6.5vw,78px);height:auto}
+.boot-lines{width:clamp(110px,12vw,160px);height:auto}
+.boot-lines.r{right:7vw}
+@keyframes bootDialIn{from{opacity:0}to{opacity:1}}
+@keyframes bootSpin{to{transform:translateY(-50%) rotate(360deg)}}
+@media (max-width:820px){
+  .boot-dial,.boot-scale,.boot-lines{display:none}
+}
+

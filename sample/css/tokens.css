@@ -1,0 +1,120 @@
+/* =========================================================
+   0. デザイントークン
+   ---------------------------------------------------------
+   --theme      : 各メニュー固有の色（nav.php と同値。JSが書き換える）
+   --hud-cyan   : HUD筐体の基準色（枠・ブラケット・メタ表記）
+   --hud-amber  : 警告・REC・強調
+   ========================================================= */
+:root{
+  --bg:#0b0e14;
+  --bg-2:#0f1724;
+  --panel:rgba(13,20,32,.92);
+  --ink:#eef4fa;
+  --ink-dim:#9db0c6;          /* 暗背景でのコントラスト確保のため従来より明るく */
+
+  --hud-cyan:#00ffcc;
+  --hud-amber:#ffb700;
+  /* 機体側の罫線（コックピット筐体・柱・照準・フィルタチップ）。ページが変わっても動かない */
+  --line:rgba(0,255,204,.18);
+  --line-2:rgba(0,255,204,.35);
+
+  --c-home:#2f6fed;
+  --c-games:#16a34a;
+  --c-documentary:#ca8a04;
+  --c-steam:#7c3aed;
+  --c-school:#dc2626;
+
+  --theme:#2f6fed;
+  --theme-soft:rgba(47,111,237,.16);
+  --theme-glow:rgba(47,111,237,.45);
+  /* ページ側の罫線（見出し下・フッター・ティッカー・ヒーロー枠）。
+     --line と違い applyTheme() がテーマ色から作り直す。ここに書いてあるのは
+     JSが動く前の初期値なので、--c-home と同じ色にしておくこと。
+     テーマ色は --hud-cyan(#00ffcc) より暗いぶん、透明度は --line 系より高く取る。 */
+  --theme-line:rgba(47,111,237,.5);
+  --theme-line-2:rgba(47,111,237,.75);
+
+  --font-head:'Oswald',"Noto Sans JP",system-ui,sans-serif;
+  --font-mono:'Share Tech Mono',ui-monospace,monospace;
+  --font-body:"Noto Sans JP",system-ui,sans-serif;
+
+  /* 文字サイズ（可読性の下限をここで一括管理する）
+     ・数値はブラウザ既定16px基準。コメントのpxは実寸の目安
+     ・等幅＋大文字＋広い字間（--font-mono）は同じ数値でも小さく見えるので、
+       日本語の本文(--fs-body)より下の段を meta / micro に割り当てている
+     ・個別のCSSに生の rem を書き足す前に、まずこの5段のどれかを当てること */
+  --fs-lead:clamp(1rem,1.45vw,1.16rem); /* リード文（各ページ冒頭の1〜2行） 16〜18.6px */
+  --fs-body:.95rem;                     /* 本文・カード説明                15.2px */
+  --fs-label:.8rem;                     /* ナビ・タグ・チップ              12.8px */
+  --fs-meta:.72rem;                     /* [SYS: ONLINE] 等のメタ表記       11.5px */
+  --fs-micro:.66rem;                    /* バッジ・通し番号など最小          10.6px */
+
+  --ease-out:cubic-bezier(.16,1,.3,1);
+  --ease-io:cubic-bezier(.65,0,.35,1);
+
+  --frame-t:9vh; --frame-b:13vh; --frame-x:13vw;
+}
+
+*,*::before,*::after{box-sizing:border-box}
+html,body{margin:0;padding:0}
+/* .sec-wm（各ページ見出しの背景に敷く巨大な透かし文字）は white-space:nowrap
+   かつ横幅を制限していないため、"DOCUMENTARY" "SCHOOL" のように長いラベルだと
+   スマホ幅では文字がビューポート右端をはみ出す。body 側にだけ overflow-x:hidden
+   を置いていたが、position:fixed の基準（初期包含ブロック）は html 側の
+   実際の内容幅を見てしまうため、body の指定だけでは効かず、はみ出した分だけ
+   ページ全体の実効ビューポートが広がって、右上のハンバーガーメニューが
+   画面外へ押し出される不具合になっていた（bodyだけでなくhtmlにも要設定）。 */
+html{scroll-behavior:smooth;overflow-x:hidden}
+
+body{
+  background:var(--bg);
+  color:var(--ink);
+  font-family:var(--font-body);
+  line-height:1.8;
+  overflow-x:hidden;
+  /* clip は hidden と違ってスクロールコンテナを作らない＝横バーが描かれる
+     余地そのものが無くなる。未対応ブラウザは上の hidden が残るので、
+     この2行の順番は入れ替えないこと。 */
+  overflow-x:clip;
+  /* 横は動かさない、という意思表示をブラウザにも渡す。overflow-x:hidden だけだと
+     端末によっては指の横なぞりでゴムのように引っぱれてしまう。スティック(#stick-zone)は
+     自分で touch-action:none を持っているので影響しない。 */
+  touch-action:pan-y pinch-zoom;
+  min-height:100vh;
+  transition:background-color .8s var(--ease-io);
+}
+/* 微細なドットグリッド＋ページテーマの染み出し */
+body::before{
+  content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
+  background-image:
+    radial-gradient(120% 80% at 50% -10%, var(--theme-soft), transparent 62%),
+    radial-gradient(80% 60% at 100% 100%, var(--theme-soft), transparent 70%),
+    radial-gradient(circle, rgba(0,255,204,.10) 1px, transparent 1px);
+  background-size:auto, auto, 22px 22px;
+  transition:background-image 1s var(--ease-io), opacity .5s var(--ease-io);
+}
+/* 走査線 */
+.scanlines{
+  position:fixed;inset:0;z-index:1;pointer-events:none;
+  background:
+    repeating-linear-gradient(to bottom, rgba(255,255,255,.035) 0 1px, transparent 1px 3px),
+    linear-gradient(to bottom, rgba(0,255,204,.05), transparent 12%, transparent 88%, rgba(0,255,204,.05));
+  mix-blend-mode:overlay;opacity:.75;
+  transition:opacity .5s var(--ease-io);
+}
+/* ページを読んでいる間はHUD装飾（走査線・ドットグリッド）も引っ込める。
+   3D側の背景減光（scene.js の updateDim）と歩調を合わせる。 */
+body.panel-open .scanlines{opacity:.28}
+body.panel-open::before{opacity:.45}
+img{max-width:100%;display:block}
+a{color:inherit;text-decoration:none}
+button{font:inherit;color:inherit;background:none;border:0}
+/* 2026-09-10削除: body.cockpit{overflow:hidden}（抽象的な3Dゲート部屋
+   だった頃の名残——ページを見せない前提で、下に隠れた本編ページが
+   スクロールされないようにするための指定）。いまはコックピット中も
+   実サイト(#browse)をそのまま見せて壊せる仕様になっており、cockpit中も
+   普通に指でスワイプしてスクロールできる必要がある（かつてここは
+   #look-layerがtouch-action:noneでスワイプごと止めていたが、射撃を
+   スティック+#fire-btnだけに一本化したのに合わせて#look-layer自体を
+   撤去したため、いまは何もスクロールを妨げていない）。 */
+

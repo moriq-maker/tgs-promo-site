@@ -1,0 +1,217 @@
+/* =========================================================
+   11. レスポンシブ / アクセシビリティ
+   ---------------------------------------------------------
+   前提はスマホ閲覧。コックピットのHUDは要素が多く、狭い画面では
+   「下部で radar・eject・board・stick が四重に重なる」状態だったので、
+   縦画面では帯ごとに役割を分けて縦に積み直す。
+
+     ┌──────────────────────────┐
+     │ [UNIT/PILOT]        [LOC/TIME] │  機体情報
+     │ ◎radar [SCORE]   [TGT][操作説明] │  索敵・照準状態
+     │              ╋                 │  中央固定の照準
+     │  ◎stick               (FIRE)   │  操作
+     │       [   降りる  EJECT   ]      │  降機（帯いっぱいの横長）
+     └──────────────────────────┘
+   ========================================================= */
+@media (prefers-reduced-motion:reduce){
+  *{animation-duration:.001s!important;transition-duration:.001s!important}
+  .reveal{opacity:1;transform:none}
+}
+/* PC用のカーソル照準はスマホ操作のときだけ隠す。
+   ここをメディアクエリ（hover:none / pointer:coarse）で切っていたときは、
+   タッチスクリーン付きノートPCで JS の判定（body.touch）とずれて
+   「中央固定の照準＋OSの矢印カーソル」が同時に出ていた。
+   操作方法の分岐は必ず body.touch に一本化すること。 */
+body.touch #cur-dot,body.touch #cur-ring,body.touch #cur-label{display:none}
+
+/* iOSはアドレスバーの伸縮で 100vh が実際の表示高さとずれる。
+   dvh が使える環境ではそちらを優先する（vh は古い環境向けの保険）。 */
+@supports (height:100dvh){
+  :root{--frame-t:9dvh;--frame-b:13dvh}
+  body{min-height:100dvh}
+}
+
+@media (max-width:900px){
+  :root{--frame-x:5vw;--frame-t:7vh;--frame-b:11vh}
+  #cockpit .pillar{width:5vw}
+  /* 実機で読める下限は 10px あたり。ここを下回らせない
+     （PC側 .68rem に対し、字間を詰めて幅を稼ぎつつ .66rem＝10.6px で止める） */
+  .hud{font-size:.66rem;letter-spacing:.08em;line-height:1.55}
+  .sec{padding:3.4rem 0}
+  .hud-divider{margin:2.4rem 0}
+}
+@supports (height:100dvh){
+  @media (max-width:900px){ :root{--frame-t:7dvh;--frame-b:11dvh} }
+}
+
+/* ---------------------------------------------------------
+   縦画面のコックピット（本命のレイアウト）
+   --------------------------------------------------------- */
+@media (pointer:coarse) and (orientation:portrait),(max-width:700px) and (orientation:portrait){
+  /* ノッチ・ホームバーを避ける。筐体の枠自体は画面いっぱいに残す */
+  .hud.tl{top:calc(var(--header-h,64px) + max(1vh,env(safe-area-inset-top)));left:calc(var(--frame-x) + 2vw)}
+  .hud.tr{top:calc(var(--header-h,64px) + max(1vh,env(safe-area-inset-top)));right:calc(var(--frame-x) + 2vw)}
+
+  /* 索敵（レーダー＋スコア）は左上へ集約。下部の混雑から切り離す */
+  .hud.bl{
+    top:calc(var(--header-h,64px) + max(1vh,env(safe-area-inset-top)) + 7.5vh);bottom:auto;
+    left:calc(var(--frame-x) + 2vw);
+    display:flex;align-items:center;gap:.6rem;
+  }
+  #radar{width:76px;height:76px;margin:0}
+
+  /* 下端の帯は「降りる」だけが使う。3つで分け合っていたときは、いちばん押したい
+     降りるボタンが指の腹より小さくなっていた。帯の幅いっぱいまで広げて中央に置く。 */
+  #eject-btn{
+    position:absolute;top:auto;right:auto;left:50%;transform:translateX(-50%);
+    bottom:max(1.6vh,env(safe-area-inset-bottom));
+    width:min(78vw,420px);min-height:68px;
+    padding:.7rem 1rem;font-size:.72rem;letter-spacing:.1em;
+  }
+
+  /* 照準の状態と操作説明は右上へ。下端は射撃ボタンと指のための場所にする */
+  .hud.br{
+    top:calc(var(--header-h,64px) + max(1vh,env(safe-area-inset-top)) + 7.5vh);bottom:auto;
+    right:calc(var(--frame-x) + 2vw);
+  }
+  /* トーストが射撃ボタン・下端の帯に重ならない高さへ */
+  body.cockpit #toast{bottom:calc(var(--frame-b) + 16vh)}
+
+  /* 操作系：左に視点スティック、右に射撃。下端の帯には掛からない高さに収める。
+     スティック域はDOM順で降りるボタンより後ろ＝重なるとタップを吸ってしまうので、
+     横長になった降りるボタン（最大 68px ≒ 10vh）の上端より確実に上から始める。 */
+  body.touch.cockpit #stick-zone{bottom:calc(var(--frame-b) + 1vh);height:40%}
+  body.touch.cockpit #fire-btn{
+    width:88px;height:88px;
+    right:calc(var(--frame-x) + 1.5vw);
+    bottom:calc(var(--frame-b) + 1vh);
+  }
+
+  /* ページの外寸はコックピット枠の実測値からJS(sizePanelEl)が決めるので、
+     --frame-* を縮めた時点で自動的に広がる。ここでは内側の余白だけ詰めて
+     本文の1行を長く使う（.holo 側の指定に負けないよう同じ詳細度で書く）。 */
+  #panel.holo{padding:1.2rem 1rem}
+  #panel.holo .sec{padding:.7rem 0}
+  #panel.holo .page-head{padding-bottom:1rem}
+}
+
+/* ---------------------------------------------------------
+   横画面
+   ---------------------------------------------------------
+   高さが足りないぶん横幅には余裕があるので、縦画面のように段組みせず
+   「上端の帯＝降機、下端の帯＝メニュー一列」と役割を横方向に散らす。
+   帯そのものは操作列が収まる高さが要るので、これ以上は薄くできない。
+   --------------------------------------------------------- */
+@media (orientation:landscape) and (max-height:560px){
+  :root{--frame-t:11vh;--frame-b:15vh;--frame-x:6vw}
+  .hud{font-size:.62rem;letter-spacing:.08em;line-height:1.5}
+  .hud.tl,.hud.tr{top:calc(var(--header-h,64px) + 1vh)}
+
+  /* 降りるボタンは上端の中央。左右の隅は機体情報(tl/tr)に譲る。
+     縦画面ほど高さに余裕がないので、横長のまま高さだけ抑える。 */
+  #eject-btn{
+    top:calc(var(--header-h,64px) + 1vh);bottom:auto;left:50%;right:auto;transform:translateX(-50%);
+    width:min(40vw,300px);min-height:48px;
+    font-size:.6rem;padding:.4rem .8rem;letter-spacing:.1em;
+  }
+
+  /* レーダーは左の中ほど。左下はスティックが使うので下端は避ける */
+  .hud.bl{top:34%;bottom:auto;left:calc(var(--frame-x) + 1vw);display:flex;align-items:center;gap:.5rem}
+  #radar{width:60px;height:60px;margin:0}
+  .hud.br{top:34%;bottom:auto;right:calc(var(--frame-x) + 1vw)}
+
+  body.touch.cockpit #stick-zone{bottom:calc(var(--frame-b) - 1vh);height:52%;width:38%}
+  body.touch.cockpit #fire-btn{width:72px;height:72px;bottom:calc(var(--frame-b) + 1vh);right:calc(var(--frame-x) + 2vw)}
+  body.cockpit #toast{bottom:calc(var(--frame-b) + 9vh);font-size:.62rem}
+}
+@supports (height:100dvh){
+  @media (orientation:landscape) and (max-height:560px){ :root{--frame-t:11dvh;--frame-b:15dvh} }
+}
+
+/* ---------------------------------------------------------
+   ブラウズ画面（通常のページ側）
+   --------------------------------------------------------- */
+@media (max-width:560px){
+  /* ファーストビュー（コピー＋搭乗ボタン）を画面の残り高さいっぱいに広げ、
+     搭乗ボタンを下端に固定する。iPhone SE(667)～iPhone 12 Pro(844)相当まで、
+     搭乗ボタンまでで画面が一杯になり、ゲーム画面プレビュー以降は
+     スクロールしないと見えない状態にするのが狙い。
+     dvh未対応ブラウザ向けに vh を先に書いて後から dvh で上書きする
+     （dvhが無効な値として無視されれば vh の指定がそのまま残る）。 */
+  /* justify-content:space-between だったのは、ここに搭乗ボタンを下端固定
+     していた名残（ボタン自体は削除済み）。今はcontent.css側のhero-fvで
+     中央寄せに統一しているので、ここではフォントサイズだけ上書きする。 */
+  .display{font-size:clamp(2.3rem,12vw,3.4rem)}
+  .sec-wm{font-size:clamp(3.4rem,22vw,6rem)}
+  .hud-card{padding:1.2rem 1.1rem}
+  .hud-thumb{margin:-1.2rem -1.1rem 1rem}
+  /* 狭い画面では 16:9 だと帯のように潰れるので、少し縦を足して画面らしく見せる */
+  .showcase{aspect-ratio:4/3;max-height:52vh}
+  .sc-arrow{width:44px;height:44px}
+  /* 狭い画面では作品名が2行に折り返して下端を使い切るので、
+     インジケータは帯とぶつからない上の角へ逃がす */
+  .sc-dots{top:.9rem;bottom:auto;right:clamp(1rem,4vw,2.4rem)}
+  #toast{bottom:6.5rem;font-size:var(--fs-meta)}
+  /* auto-fit の下限がビューポート幅を超えると横スクロールが出るので、
+     狭い画面では1列に落とす */
+  .grid-cards,.grid-tiles{grid-template-columns:1fr}
+  /* ドキュメンタリー一覧だけはスマホ幅で横スワイプのカルーセルにする
+     （縦に積むと本数が増えるほどページが長くなるため）。scroll-snap任せの
+     CSSのみの実装で、JS側（main.js）は一切変更していない。
+     次のカードが少し見える幅にして「まだ続きがある」と分かるようにする。 */
+  .grid-tiles[data-cards="documentary"]{
+    display:flex;gap:1rem;
+    overflow-x:auto;overscroll-behavior-x:contain;
+    scroll-snap-type:x mandatory;scroll-padding-inline:0;
+    padding-bottom:.9rem; /* スクロールバーが出る環境でカードと被らないように */
+    margin-bottom:-.9rem; /* 上のpaddingぶん、後続要素との間隔が空きすぎないように相殺 */
+  }
+  .grid-tiles[data-cards="documentary"]::-webkit-scrollbar{height:6px}
+  .grid-tiles[data-cards="documentary"]::-webkit-scrollbar-thumb{background:var(--line-2);border-radius:99px}
+  .grid-tiles[data-cards="documentary"] > .hud-card{
+    flex:0 0 84%;scroll-snap-align:start;
+  }
+  /* ゲーム一覧はサムネ・タイトル・ジャンルだけに絞った軽いカードなので、
+     1列に積むより2列で並べたほうが一覧性が高い（作品数が多いため）。 */
+  .grid-tiles[data-cards="games"]{
+    grid-template-columns:repeat(2,1fr);
+    gap:.7rem;
+  }
+  .grid-tiles[data-cards="games"] .hud-card{
+    padding:.7rem .7rem .85rem;
+    /* nowrap+ellipsisのジャンル表記があると、グリッド項目の暗黙の最小幅が
+       中身の文字数ぶん膨らんで列幅が不揃いになる。0にして1fr通りに揃える */
+    min-width:0;
+  }
+  .grid-tiles[data-cards="games"] .hud-thumb{
+    margin:-.7rem -.7rem .7rem;
+  }
+  .grid-tiles[data-cards="games"] h3{
+    font-size:.86rem;letter-spacing:.02em;margin-bottom:.3rem;
+    display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;
+  }
+  .grid-tiles[data-cards="games"] .game-genre{font-size:.62rem}
+  /* 静かな間奏：狭い幅では「写真｜ラベル」だけを1行目に並べ、一言引用から
+     下は全幅で読ませる（content.css の証明写真レイアウトを縦に潰した形）。
+     以前ここで写真を全幅バナーにしていたのは、本文の脇に小さな顔写真だけが
+     浮いて見えるのを避けるためだった（参考:
+     https://www.4cs-recruit.jp/interview/interview1/）。写真を左上へ小さく
+     置いて本文をその下に回す構成に変えたので、その見え方にはならない。 */
+  .voice-stage,.voice-reverse .voice-stage{grid-template-columns:auto minmax(0,1fr);margin-left:0}
+  .voice-stage .voice-photo,.voice-reverse .voice-photo{
+    grid-column:1;grid-row:1;width:clamp(88px,25vw,110px);
+  }
+  .voice-label,.voice-reverse .voice-label{grid-column:2;align-self:center;margin-bottom:0}
+  .voice-pull,.voice-reverse .voice-pull{grid-column:1 / -1}
+  /* 学生側は集合写真なので、この幅で左上に小さく置くと誰が写っているのか
+     分からなくなる。ここだけ1カラムに戻して写真を全幅バナーにする。 */
+  [data-voice="student"] .voice-stage{grid-template-columns:minmax(0,1fr)}
+  [data-voice="student"] .voice-photo{grid-column:1;width:100%}
+  [data-voice="student"] .voice-label{grid-column:1;align-self:start}
+  .btn-row{flex-direction:column;align-items:stretch}
+  .btn-row .btn{justify-content:center}
+  .site-footer{flex-direction:column;align-items:flex-start;text-align:left}
+  /* 搭乗ボタンはヒーローのボタン行に入ったので、上の .btn-row の
+     1列化（縦積み・中央寄せ）がそのまま効く。個別指定は不要。 */
+  .board-btn .ico{width:1.2rem;height:1.2rem}
+}

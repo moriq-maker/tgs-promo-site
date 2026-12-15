@@ -1,0 +1,265 @@
+/* =========================================================
+   0. アイコン
+   ---------------------------------------------------------
+   index.html のSVGスプライトを <use> で参照する（旧 Font Awesome の <i>）。
+   webfont と同じ感覚で扱えるようにしてある。
+   ・大きさは font-size で決まる（高さ1em）
+   ・色は color がそのまま乗る（fill:currentColor）
+   幅を 1.25em で固定しているのは、Font Awesome の viewBox が
+   幅384〜640・高さ512 とまちまちなため。高さ基準で収めれば元と同じ
+   大きさに描かれ、ナビでは縦位置もそろう。
+   ※ #fx-layer の <i> は射撃エフェクトの粒であってアイコンではない。
+     セレクタを i に戻さないこと。
+   ========================================================= */
+.fi{
+  display:inline-block;width:1.25em;height:1em;vertical-align:-.125em;
+  fill:currentColor;flex:none;overflow:visible;
+}
+
+/* =========================================================
+   1. タイポグラフィ
+   ========================================================= */
+h1,h2,h3,h4{font-family:var(--font-head);font-weight:600;line-height:1.08;margin:0;text-transform:uppercase}
+.display{
+  font-family:var(--font-head);font-weight:700;
+  font-size:clamp(2.9rem,9.5vw,7.4rem);line-height:.94;
+  letter-spacing:.01em;text-transform:uppercase;
+}
+/* 900 は配信ウェイトから外したので 700。上げ直すなら index.html の
+   Google Fonts の URL に 900 を足すこと（CSS が 30KB 増える） */
+/* 「つくる情熱を。」は明朝体に（依頼）。Webフォントを追加すると転送量が
+   増えるので、Windows/Macそれぞれの標準明朝をフォールバックで並べている。 */
+.display .jp{
+  font-family:"Yu Mincho","YuMincho","Hiragino Mincho ProN","MS Mincho",serif;
+  font-weight:700;font-size:.62em;letter-spacing:-.01em;
+}
+.display{text-shadow:0 2px 18px rgba(4,7,13,.85), 0 0 60px rgba(4,7,13,.6)}
+.display .outline{-webkit-text-stroke:1.5px var(--theme);color:transparent;text-shadow:none;
+  filter:drop-shadow(0 2px 10px rgba(4,7,13,.9))}
+.display .dot{color:var(--hud-cyan)}
+/* TGS2026は1.25倍（依頼） */
+.display .tgs-big{font-size:1.25em}
+/* 「情熱」だけ赤→オレンジグラデーション・1.3倍（依頼）。text-transform:uppercase は
+   和文には効かないのでそのまま親から継承させて問題ない。 */
+.hl-passion{
+  font-size:1.3em;
+  background:linear-gradient(120deg,#ff3b3b,#ff8a00);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  /* .display の黒いtext-shadowはそのまま継承されるので、ここで白い光に
+     上書きしないと文字の縁に黒が滲んで見える（依頼：白を入れて）。 */
+  text-shadow:0 0 22px rgba(255,255,255,.55);
+  -webkit-text-stroke:.5px rgba(255,255,255,.6);
+}
+
+/* システム英数字（メタデータ） */
+.mono,.meta,.eyebrow,.tag,.badge,.btn,.nav a .en{
+  font-family:var(--font-mono);text-transform:uppercase;
+}
+/* 色は「そのカードの色」→無ければ「ページのテーマ色」の順で拾う。
+   .hud-card が自分自身に --cc を持っているので、カードの中では --cc、
+   ヒーローや見出しなど外側では var() の第2引数（--theme）に落ちる。
+   テーマ色は --hud-cyan より暗く小さい等幅文字だと沈むので、--ink を混ぜて
+   持ち上げてから使う（色味は残しつつ可読性を確保する）。 */
+.meta{
+  display:flex;flex-wrap:wrap;gap:.35rem .9rem;
+  font-size:var(--fs-meta);letter-spacing:.12em;opacity:.85;margin-bottom:.9rem;
+  color:var(--hud-cyan);                                          /* color-mix 非対応時の保険 */
+  color:color-mix(in srgb, var(--cc,var(--theme)) 58%, var(--ink));
+}
+.meta .amber{color:var(--hud-amber)}
+.meta .dim{color:var(--ink-dim)}
+.eyebrow{
+  display:inline-flex;align-items:center;gap:.6em;
+  font-size:var(--fs-label);letter-spacing:.28em;color:var(--theme);
+}
+.eyebrow::before{content:"";width:28px;height:1px;background:currentColor}
+.eyebrow::after{content:"//";opacity:.5}
+.lead{font-size:var(--fs-lead);line-height:1.85;color:var(--ink-dim);max-width:56ch}
+.mono{font-size:var(--fs-label);letter-spacing:.12em;color:var(--ink-dim)}
+.container{width:min(1240px,92vw);margin-inline:auto;position:relative;z-index:2}
+
+/* セクション見出し＋巨大な背景透かし */
+.sec{position:relative;padding:5rem 0;z-index:2}
+.sec-wm{
+  position:absolute;top:-.18em;left:-.02em;z-index:0;pointer-events:none;user-select:none;
+  font-family:var(--font-head);font-weight:700;text-transform:uppercase;white-space:nowrap;
+  font-size:clamp(4.5rem,17vw,13rem);line-height:1;letter-spacing:-.02em;
+  color:rgba(255,255,255,.04);
+  /* "DOCUMENTARY" 等の長いラベルはこの巨大フォントサイズだと画面幅を超える。
+     装飾用の透かし文字なので、はみ出した分は素直に切り取って画面の外へ
+     ページ自体が広がらないようにする（html/bodyのoverflow-x:hiddenの保険）。 */
+  max-width:100vw;overflow:hidden;
+}
+.sec-head{position:relative;z-index:1;display:flex;flex-wrap:wrap;gap:1.6rem;justify-content:space-between;align-items:flex-end;margin-bottom:2.4rem}
+.sec-head h2{font-size:clamp(1.8rem,4.2vw,3.2rem);letter-spacing:.02em;margin:.5rem 0 .7rem}
+
+/* ページ全体が同じ暗さのまま続かないよう、セクションごとに --cc（各ビューの
+   テーマカラーと同じ色）で薄く帯を敷く。body::before の全体ドット/グロー
+   （tokens.css）と同じ考え方をセクション単位に持ち込んだだけで、新しい
+   色は増やしていない。z-index:-1 は .sec 自身（position:relative）が作る
+   スタッキング文脈の中なので、.sec-wm(0)・.sec-head(1) の背後にだけ収まる。 */
+.sec-tint{position:relative}
+.sec-tint::before{
+  content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background:radial-gradient(60% 55% at 12% 0%, color-mix(in srgb, var(--cc) 16%, transparent), transparent 72%);
+}
+.sec-tint .eyebrow{color:var(--cc)}
+
+/* =========================================================
+   2. 区切り線
+   ========================================================= */
+.hud-divider{position:relative;height:1px;margin:3.4rem 0;background:linear-gradient(90deg,transparent,var(--theme) 18%,var(--theme-line-2) 50%,var(--theme) 82%,transparent);opacity:.6}
+.hud-divider::before{
+  content:"+";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  font-family:var(--font-mono);font-size:1rem;color:var(--theme);background:var(--bg);padding:0 .6rem;line-height:1;
+}
+.hud-divider::after{
+  content:"";position:absolute;left:0;right:0;top:-4px;height:9px;
+  background:repeating-linear-gradient(90deg,var(--theme) 0 1px,transparent 1px 30px);
+  opacity:.3;mask-image:linear-gradient(90deg,transparent,#000 25%,transparent 45%,transparent 55%,#000 75%,transparent);
+}
+
+/* =========================================================
+   3. HUDカード
+   ========================================================= */
+.hud-card{
+  --cc:var(--theme);
+  position:relative;isolation:isolate;
+  background:var(--panel);
+  /* 平常時からそのカードの色（--cc）で引く。ホバーで色が変わるのではなく、
+     同じ色が濃くなる＝どこへ飛ぶカードなのかが触る前から分かる。 */
+  border:1px solid var(--line-2);                          /* color-mix 非対応時の保険 */
+  border-color:color-mix(in srgb, var(--cc) 52%, transparent);
+  backdrop-filter:blur(8px);
+  box-shadow:0 18px 40px -24px #000;
+  padding:1.5rem 1.4rem 1.3rem;
+  transition:transform .5s var(--ease-out),border-color .4s,box-shadow .4s,background .4s;
+}
+.hud-card > *{position:relative;z-index:1}
+/* テーマカラーのにじみ */
+.hud-card::before{
+  content:"";position:absolute;inset:0;z-index:0;
+  background:radial-gradient(90% 80% at 50% 120%,var(--cc),transparent 72%);
+  opacity:0;transition:opacity .5s var(--ease-out);
+}
+.hud-card:hover{
+  transform:translateY(-6px);
+  border-color:var(--cc);
+  box-shadow:0 0 15px rgba(0,255,204,.4), 0 0 40px -14px var(--cc);
+  box-shadow:0 0 15px color-mix(in srgb, var(--cc) 40%, transparent), 0 0 40px -14px var(--cc);
+}
+.hud-card:hover::before{opacity:.18}
+/* コーナーブラケット（4隅）: 空のspanをカード全面に広げ、その擬似要素で描く */
+.hud-card > .corners,.hud-card > .brk{position:absolute;inset:0;z-index:2;pointer-events:none}
+.hud-card .corners::before,.hud-card .corners::after,
+.hud-card > .brk::before,.hud-card > .brk::after{
+  content:"";position:absolute;width:14px;height:14px;
+  border:2px solid var(--cc);opacity:.7;transition:border-color .4s,opacity .4s,width .4s,height .4s;
+}
+.hud-card .corners::before{top:5px;left:5px;border-right:0;border-bottom:0}
+.hud-card .corners::after{top:5px;right:5px;border-left:0;border-bottom:0}
+.hud-card > .brk::before{bottom:5px;left:5px;border-right:0;border-top:0}
+.hud-card > .brk::after{bottom:5px;right:5px;border-left:0;border-top:0}
+.hud-card:hover .corners::before,.hud-card:hover .corners::after,
+.hud-card:hover > .brk::before,.hud-card:hover > .brk::after{
+  opacity:1;width:20px;height:20px;   /* 色は平常時から --cc。ホバーでは濃さと大きさだけ変える */
+}
+.hud-card .idx{
+  position:absolute;top:1rem;right:1.2rem;z-index:2;
+  font-family:var(--font-mono);font-size:var(--fs-micro);letter-spacing:.18em;color:var(--ink-dim);
+}
+.hud-card h3{font-size:1.25rem;letter-spacing:.04em;margin-bottom:.45rem}
+.hud-card h3 .jp{display:block;font-family:var(--font-body);font-weight:700;font-size:var(--fs-body);letter-spacing:0;color:var(--ink);text-transform:none;margin-top:.2rem}
+/* 概要文の長さは作品ごとにバラバラ（ドキュメンタリーの概要欄など）。
+   3行を超えたら "…" で省略し、常に同じ高さで揃える。
+   -webkit-line-clamp は非WebKit系ブラウザでも標準サポートされている
+   （プレフィックス付きだが広く効く）ため、これだけで足りる。 */
+.hud-card p{
+  margin:0;font-size:var(--fs-body);color:var(--ink-dim);line-height:1.85;
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;
+}
+.hud-card .ico{
+  width:54px;height:54px;display:grid;place-items:center;font-size:1.35rem;
+  color:var(--cc);border:1px solid var(--cc);margin-bottom:1.1rem;
+  clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);
+  transition:transform .55s var(--ease-out),background .4s,color .4s,box-shadow .4s;
+}
+.hud-card:hover .ico{transform:rotate(360deg) scale(1.05);background:var(--cc);color:#04060c;box-shadow:0 0 26px -6px var(--cc)}
+.hud-card .go{
+  margin-top:1.1rem;display:flex;align-items:center;gap:.5rem;
+  font-family:var(--font-mono);font-size:var(--fs-meta);letter-spacing:.18em;color:var(--cc);text-transform:uppercase;
+  opacity:.75;transform:translateX(-4px);transition:.4s var(--ease-out);
+}
+.hud-card:hover .go{opacity:1;transform:translateX(0)}
+.hud-card p{color:var(--ink-dim)}
+/* ゲーム一覧カードのジャンル表記（サムネ・タイトルに続く3点目の情報） */
+.game-card .game-genre{
+  margin:0;font-family:var(--font-mono);font-size:var(--fs-meta);
+  letter-spacing:.1em;color:var(--ink-dim);text-transform:uppercase;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+
+/* サムネイル（16:9固定・グレースケール→ホバーで復帰） */
+.hud-thumb{
+  position:relative;aspect-ratio:16/9;overflow:hidden;
+  border:1px solid var(--line);margin:-1.5rem -1.4rem 1.1rem;border-inline:0;border-top:0;
+  border-bottom-color:color-mix(in srgb, var(--cc) 40%, transparent);
+  background:linear-gradient(140deg,var(--theme-soft),rgba(255,255,255,.02));
+  filter:grayscale(30%) contrast(110%);
+  transition:filter .5s var(--ease-out);
+}
+.hud-card:hover .hud-thumb{filter:grayscale(0%) contrast(110%)}
+.hud-thumb .img{
+  position:absolute;inset:0;display:grid;place-items:center;font-size:3rem;
+  transition:transform .7s var(--ease-out);
+}
+.hud-card:hover .hud-thumb .img{transform:scale(1.05)}
+.hud-thumb::after{                       /* 走査線をサムネにも */
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:repeating-linear-gradient(to bottom,rgba(0,0,0,.25) 0 1px,transparent 1px 3px);
+  opacity:.5;
+}
+.badge{
+  position:absolute;top:8px;right:8px;z-index:2;
+  display:inline-flex;align-items:center;gap:.35rem;
+  padding:.24rem .55rem;font-size:var(--fs-micro);letter-spacing:.14em;
+  background:rgba(6,10,18,.82);
+  border:1px solid var(--hud-cyan);color:var(--hud-cyan);        /* color-mix 非対応時の保険 */
+  border-color:var(--cc,var(--theme));
+  color:color-mix(in srgb, var(--cc,var(--theme)) 55%, var(--ink));
+}
+/* REC / ONLINE の琥珀は「録画中・配信中」という状態を指す色なので、テーマに追従させない */
+.badge.rec{border-color:var(--hud-amber);color:var(--hud-amber)}
+.badge .dotled{width:6px;height:6px;border-radius:50%;background:currentColor;animation:blink 1.3s infinite}
+@keyframes blink{50%{opacity:.25}}
+
+/* =========================================================
+   4. ボタン
+   ========================================================= */
+.btn{
+  --bc:var(--theme);
+  position:relative;overflow:hidden;display:inline-flex;align-items:center;gap:.6rem;
+  padding:.95rem 1.8rem;font-size:.88rem;letter-spacing:.16em;font-weight:700;
+  border:1px solid var(--bc);color:#fff;
+  /* 線だけだと背景に埋もれるので、必ず自前の下地とわずかな発光を持たせる */
+  background:linear-gradient(180deg,rgba(20,30,46,.94),rgba(10,15,25,.94));
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.05), 0 0 20px -12px var(--bc);
+  backdrop-filter:blur(6px);
+  text-shadow:0 1px 2px rgba(0,0,0,.6);
+  clip-path:polygon(11px 0,100% 0,100% calc(100% - 11px),calc(100% - 11px) 100%,0 100%,0 11px);
+  transition:color .3s,box-shadow .4s,border-color .3s;
+}
+.btn::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--bc);transform:translateX(-101%);transition:transform .45s var(--ease-out)}
+/* 発光はテーマ色固定ではなくボタン自身の色(--bc)で出す（セクション色に追従させる） */
+.btn:hover{box-shadow:0 0 15px -4px var(--bc), 0 0 30px -8px var(--bc)}
+.btn:hover::before{transform:translateX(0)}
+.btn.solid{background:var(--bc);color:#04060c}
+.btn.solid::before{background:#fff}
+.btn.solid:hover{color:var(--bc)}
+/* ヒーローの主導線。色は付けず、大きさと発光だけを持たせる（色は --bc 側で指定） */
+.btn-hero{padding:1.05rem 2.1rem;font-size:.96rem;letter-spacing:.18em;box-shadow:0 0 34px -12px var(--bc)}
+/* 搭乗ボタンのロボットアイコン。スプライト(.fi)ではなく線画のインラインSVGなので、
+   大きさをここで持たせる（.fi の fill:currentColor を当てると塗りつぶれる）。 */
+.board-btn .ico{display:flex;width:1.35rem;height:1.35rem;flex:none}
+.board-btn .ico svg{width:100%;height:100%}
+

@@ -1,0 +1,740 @@
+/* =========================================================
+   ホーム改稿案B（index-b.html 専用）
+   ---------------------------------------------------------
+   既存CSS（base / content / core-3d / ui-fx / responsive）は
+   1行も触らない。ここに足すクラスはすべて b- 始まりにして、
+   既存クラスと衝突しないようにしてある。
+
+   本案の型（1ブロックにこれ以上入れない）
+     英字ラベル（.eyebrow）
+       → 見出し1行（h2・句点で終える）
+       → 説明1行（.lead）
+       → 誘導1つ（.btn）
+   文字を減らすための制約なので、迷ったら足さずに削ること。
+
+   読み込み順は最後（既存CSSのあと）。
+   ========================================================= */
+
+/* ---------------------------------------------------------
+   ブロック共通
+   ---------------------------------------------------------
+   既存の .sec は padding:5rem 0。ブロック数を減らしたぶん1枚が
+   長くなるので、少しだけ詰める。
+   --------------------------------------------------------- */
+.b-sec{padding:4.2rem 0}
+.b-sec > .container > .eyebrow{margin-bottom:.9rem}
+.b-sec h2{font-size:clamp(1.5rem,4vw,2.4rem);letter-spacing:.02em;margin:0 0 .6rem;line-height:1.4}
+.b-sec .lead{margin:0 0 1.8rem}
+.b-sec .btn-row{margin-top:0}
+.b-empty{opacity:.7;padding:1rem 0}
+
+/* ---------------------------------------------------------
+   01 ヒーロー：ロボットを見せる余白（2026-09-01 変更）
+   ---------------------------------------------------------
+   もとはここに作品プレビューの流れる帯（.b-hero-marquee ＋ .hm-card。
+   2026-08-29追加）を置いていたが、要望により削除。プレビューが占めて
+   いた場所はそのまま「何も置かない余白」にして、#bg3d のロボットの
+   全体像が見えるようにする。
+
+   ロボットは position:fixed のキャンバス（core-3d.css の #bg3d）で
+   画面いっぱいに描かれているので、こちらでやることは「手前に何も
+   置かない高さを確保する」だけでよい。
+
+     .b-hero        ヒーローを画面高さいっぱいに伸ばす（縦フレックス）
+     .b-hero-space  残りの高さを全部もらう伸縮スペーサー
+
+   min-height を 100vh → 100dvh の順に二度書いてあるのは、dvh 非対応の
+   ブラウザでは後者が無効値として捨てられ、vh の指定が残るため
+   （responsive.css の .hero-fv と同じ書き方に揃えた）。
+   スマホではアドレスバーぶんを引くと文字が窮屈になるので、余白の
+   最低高さ（--hero-space-min）だけ小さくして、文字の側を優先する。
+
+   .hero-grid は grid（content.css）なので、余白を flex:1 で伸ばすことは
+   できない。代わりに align-content:start で行を上へ寄せ、余った高さを
+   まとめて下端に落としている——スペーサーもその下の余りも「何も置かない
+   領域」なので、見た目は余白がひとつながりに伸びるのと同じになる。
+   --hero-space-min は「文字が短いときでも最低これだけは空ける」下限で、
+   足しても1画面に収まる値にしてある（大きくしすぎるとヒーローが
+   1画面に収まらず、下端が次のセクションに食い込む）。
+   --------------------------------------------------------- */
+.b-hero{
+  --hero-space-min:26vh;
+  display:flex;flex-direction:column;
+  min-height:100vh;
+  min-height:100dvh;
+}
+.b-hero > .hero-grid{flex:1;align-content:start}
+.b-hero-space{min-height:var(--hero-space-min)}
+@media (max-width:700px){
+  .b-hero{--hero-space-min:18vh}
+}
+
+/* 思いのコピー。読ませる文なので本文フォントではなく見出しフォント側に寄せ、
+   行間を広くとる。ここだけは大文字化しない（h2 の text-transform を継がない）。 */
+.b-copy{
+  font-family:var(--font-head);font-weight:500;
+  font-size:clamp(1.2rem,3.4vw,1.9rem);line-height:1.9;letter-spacing:.02em;
+  margin:.4rem 0 1.8rem;max-width:34ch;
+}
+.b-copy em{font-style:normal;color:var(--hud-cyan)}
+
+/* ---------------------------------------------------------
+   02 概要（マニフェスト）
+   ---------------------------------------------------------
+   ここだけ「読ませる」ブロックなので、他とリズムを変える。
+     ・中央寄せ（他のブロックはすべて左揃え）
+     ・行送りを広く、1行を短く
+   1ブロック＝1行の制約から外す唯一の例外。他のブロックまで
+   この扱いに広げると、例外でなくなって効かなくなる。
+
+   左揃えに戻したくなったら .b-manifest の text-align を消すだけでよい。
+   --------------------------------------------------------- */
+.b-manifest{text-align:center;padding:5rem 0;position:relative}
+/* 読ませるブロックの後ろだけ、3Dの背景を落とす。
+   （情報設計.md §8-2「本文を読んでいる間は演出を落とす」の考え方を
+     ブラウズ側のホームにも広げたもの。body.panel-open と同じ狙い）
+   .sec が z-index:2 で積み重ねの文脈を作るので、その中の -1 は
+   セクションの中身の下・3Dキャンバス(z-index:0)の上に入る。 */
+.b-manifest::before{
+  content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background:radial-gradient(68% 62% at 50% 50%,
+    rgba(4,7,13,.9) 0%, rgba(4,7,13,.62) 52%, transparent 100%);
+}
+.b-manifest > .container > .eyebrow{justify-content:center}
+.b-manifest h2{
+  font-size:clamp(1.7rem,5vw,2.9rem);line-height:1.35;
+  margin:0 0 2rem;
+}
+.b-manifest-body{
+  margin:0 auto 2.4rem;max-width:34rem;
+  font-size:clamp(1rem,2.1vw,1.15rem);line-height:2.35;
+  color:var(--ink);
+}
+/* 段落と段落のあいだを1行ぶん空ける。文の切れ目が見えるほうが読まれる。 */
+.b-manifest-body p{margin:0 0 1.9rem}
+.b-manifest-body p:last-child{margin-bottom:0}
+.b-manifest .b-facts{max-width:46rem;margin-inline:auto}
+.b-manifest .b-fact{text-align:left}
+.b-manifest .btn-row{justify-content:center}
+
+/* ---------------------------------------------------------
+   事実3つ（会期・会場・出展数）
+   ---------------------------------------------------------
+   ヒーローに手を入れない代わりに、第1層（いつ・どこ・どれだけ）を
+   ここで受ける。未確定でも枠は出し、値だけ「決まり次第」にする
+   （情報設計.md §7）。
+   --------------------------------------------------------- */
+/* 3つで割り切れる幅か、1列か。auto-fit で2列になると3つ目の右が空き、
+   そこだけ3D背景が透けて「並びが崩れている」ように見える。 */
+.b-facts{
+  display:grid;grid-template-columns:repeat(3,1fr);
+  gap:1px;background:var(--line);border:1px solid var(--line);
+  margin:0 0 2rem;
+}
+.b-fact{background:var(--panel);padding:1.1rem 1.2rem}
+.b-fact dt{
+  font-family:var(--font-mono);font-size:var(--fs-meta);
+  letter-spacing:.16em;color:var(--hud-cyan);margin:0;
+}
+.b-fact dd{margin:.2rem 0 0;font-size:1.05rem;font-weight:700;line-height:1.5}
+.b-fact dd small{
+  display:block;font-weight:400;font-size:var(--fs-meta);
+  color:var(--ink-dim);letter-spacing:.02em;
+}
+
+/* ---------------------------------------------------------
+   03 会場でできること（3項目）
+   --------------------------------------------------------- */
+.b-trio{
+  display:grid;grid-template-columns:repeat(3,1fr);
+  gap:1px;background:var(--line);border:1px solid var(--line);
+}
+.b-trio > div{background:var(--panel);padding:1.5rem 1.3rem}
+.b-trio .g{font-size:1.5rem;line-height:1;display:block;margin-bottom:.6rem}
+.b-trio h3{font-size:1.05rem;margin:0 0 .25rem;letter-spacing:.02em}
+.b-trio p{margin:0;color:var(--ink-dim);font-size:var(--fs-body);line-height:1.75}
+
+/* ---------------------------------------------------------
+   04 メイン作品の動画帯
+   ---------------------------------------------------------
+   素材は画面キャプチャなので、そのままだとウィンドウのタイトルバーと
+   左右の黒帯が写り込む。本来はエンコード時に切り落とすが（下の注記）、
+   差し替えまでの間はここで二重に逃がしておく。
+
+     ・21:9 の枠 ＋ object-fit:cover
+         → 上下が切れる。上端のタイトルバー(30px/720)はこれで枠外へ出る。
+     ・transform:scale(1.12)
+         → 左右の黒帯(各62px/1236 ≒ 5%)を枠外へ押し出す。
+
+   素材を差し替えたら scale は 1 に戻すこと（拡大したぶん画質が落ちる）。
+   --------------------------------------------------------- */
+.b-film{
+  position:relative;margin:0 0 1.4rem;overflow:hidden;background:#000;
+  border:1px solid var(--theme-line);
+}
+.b-film .b-crop{position:relative;aspect-ratio:21/9;overflow:hidden}
+.b-film video,
+.b-film img{width:100%;height:100%;object-fit:cover;transform:scale(1.12)}
+/* 文字を乗せる側だけ暗くする。全面に敷くと映像が沈む。 */
+.b-film .b-veil{
+  position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(90deg,rgba(4,7,13,.72) 0%,rgba(4,7,13,.05) 52%);
+}
+.b-film .b-cap{
+  position:absolute;left:1.2rem;bottom:1rem;
+  font-family:var(--font-mono);font-size:var(--fs-meta);
+  letter-spacing:.1em;color:var(--ink-dim);
+}
+.b-film .b-cap b{
+  display:block;font-family:var(--font-head);font-weight:600;
+  font-size:1.1rem;letter-spacing:.03em;color:var(--ink);
+}
+.b-film .b-badge{
+  position:absolute;left:1.2rem;top:1rem;
+  font-family:var(--font-mono);font-size:var(--fs-micro);letter-spacing:.16em;
+  padding:.2rem .5rem;background:var(--hud-amber);color:#20180a;font-weight:700;
+}
+/* 全編への出口。サイト内に2分48秒を置かず、外部（YouTube等）へ逃がす。 */
+.b-film .b-play{
+  position:absolute;right:1rem;bottom:1rem;
+  display:inline-flex;align-items:center;gap:.45rem;
+  font-family:var(--font-mono);font-size:var(--fs-label);letter-spacing:.1em;
+  padding:.55rem .95rem;border:1px solid var(--theme-line-2);
+  background:rgba(4,7,13,.72);color:var(--ink);
+}
+.b-film .b-play:hover{border-color:var(--hud-cyan)}
+
+/* ---------------------------------------------------------
+   04 想い
+   ---------------------------------------------------------
+   ここだけ誘導を置かない「間」。前後のブロックと同じ密度にすると
+   通り過ぎられるので、余白を広めに取って速度を落とす。
+   --------------------------------------------------------- */
+.b-quiet{padding:5.4rem 0;position:relative}
+/* 想いも読ませるブロックなので同じ扱い。ただし左揃えなので、
+   落とすのは文章のある左側だけにして、右は3Dを見せたままにする。 */
+.b-quiet::before{
+  content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background:linear-gradient(100deg,
+    rgba(4,7,13,.88) 0%, rgba(4,7,13,.6) 46%, transparent 78%);
+}
+.b-quiet .lead{max-width:34ch;margin:0}
+
+/* ---------------------------------------------------------
+   05 学生の声（2026-08-29: index.htmlの quiet-sec/[data-voice]を採用する
+   形に変更したため、独自の .b-voice カードは廃止）
+   ---------------------------------------------------------
+   .b-voices … このセクション全体に、index.html の .quiet-sec と同じ
+     濃さの減光を掛ける（content.css は無編集、ここは別クラスとして
+     home-b.css だけに定義）。フィードバック「背景の情報量が多いので
+     もっと暗く」への対応。
+   .b-pull  … 長文の前に置く「名言」抜粋。1行だけ大きく見せることで、
+     長文を読ませる前に足を止めてもらう（フィードバック対応）。
+   .b-voice-reverse … [data-voice] の中身は main.js の voiceHTML()
+     （共有・無編集）が描く「写真｜文章」の2カラム。教員パートだけ
+     このクラスで左右を入れ替え、大きな写真で視線を振る。
+   --------------------------------------------------------- */
+.b-voices{background:linear-gradient(180deg,rgba(8,11,18,.74),rgba(8,11,18,.88))}
+.b-voices .quiet-inner{margin-bottom:1.8rem}
+.b-pull{
+  font-family:var(--font-head);font-weight:700;
+  font-size:clamp(1.6rem,4.2vw,2.6rem);line-height:1.35;letter-spacing:.01em;
+  color:var(--ink);margin:0 0 1.4rem;max-width:32rem;
+}
+/* content.css の .voice-stage が「写真は左上に小さく／本文はその下」の配置に
+   変わり、写真の位置を grid-column で明示するようになったため、order だけでは
+   もう入れ替わらない。index.html 側の .voice-reverse と同じ指定をこちらにも
+   置いて、教員パートの写真を右上へ送る。
+   ※以前ここにあった .b-voice-reverse.has-photo への grid-template-columns
+     指定（と、それを560pxで1frへ戻す指定）は、グリッドの担当が外側の
+     .quiet-inner から内側の .voice-stage へ移った時点で効かなくなっていた
+     ため削除した。 */
+.b-voice-reverse .voice-stage{grid-template-columns:minmax(0,1fr) auto;margin-left:auto}
+.b-voice-reverse .voice-photo{grid-column:2}
+.b-voice-reverse .voice-label,.b-voice-reverse .voice-pull{grid-column:1}
+@media (max-width:560px){
+  /* responsive.css が写真を左上へ寄せる幅と同じ（560px）。このファイルは
+     responsive.css より後に読まれるので、同じ内容をこちらにも書かないと
+     上の右上配置がスマホ幅でも勝ってしまう。 */
+  .b-voice-reverse .voice-stage{grid-template-columns:auto minmax(0,1fr);margin-left:0}
+  .b-voice-reverse .voice-photo{grid-column:1}
+  .b-voice-reverse .voice-label{grid-column:2}
+  .b-voice-reverse .voice-pull{grid-column:1 / -1}
+}
+
+/* 外部サイトへ出ることを示す矢印。文言を足さずに済ませる。 */
+.b-ext{font-size:.85em;opacity:.8}
+/* 主導線の下に小さく置く補助リンク。ボタンにすると誘導が3つになる。 */
+.b-sub{margin:.7rem 0 0;font-size:var(--fs-label)}
+/* 指で押せる高さ（44px）を確保する。文字だけのリンクは行高のぶんしか
+   当たり判定が無く、スマホで押しにくい。
+   通常は白い楕円に赤文字、ホバー／フォーカスで色を反転させる。押している
+   間だけ少し縮め、指を放すと元へ戻る（:active はボタンを離した時点で
+   外れるので、戻りの指定は要らない）。 */
+.b-sub a{
+  display:inline-flex;align-items:center;gap:.5em;min-height:44px;
+  padding:0 1.3rem;border-radius:999px;
+  background:#fff;color:var(--c-school);font-weight:700;
+  transition:background-color .25s var(--ease-out),color .25s var(--ease-out),
+             transform .12s var(--ease-out);
+}
+.b-sub a:hover,
+.b-sub a:focus-visible{background:var(--c-school);color:#fff}
+.b-sub a:active{transform:scale(.94)}
+@media (prefers-reduced-motion:reduce){.b-sub a{transition:none}}
+
+/* ---------------------------------------------------------
+   05 注目作品
+   ---------------------------------------------------------
+   一覧ページの .hud-card は情報量が多い（説明文・チーム・NO）。
+   ホームでは「順位・タイトル・試遊可」まで削って、
+   一覧へ送るための予告に徹する。
+   --------------------------------------------------------- */
+.b-cards{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(12rem,1fr));
+  gap:1rem;margin:0 0 1.8rem;
+}
+.b-card{
+  display:block;position:relative;border:1px solid var(--line);background:var(--panel);
+  overflow:hidden;cursor:pointer;
+  transition:border-color .3s var(--ease-out),transform .3s var(--ease-out);
+}
+.b-card:hover{border-color:var(--hud-cyan);transform:translateY(-2px)}
+.b-th{
+  display:block;position:relative;aspect-ratio:16/9;overflow:hidden;
+  background:var(--bg-2);
+}
+.b-th img{width:100%;height:100%;object-fit:cover}
+/* サムネが未入手の作品は、枠ごと出さずに文字だけのカードにする
+   （home-b.js が .b-card--text を付ける）。
+   NO SIGNAL の枠を5つ並べると、注目作品の列が空箱の列になり、
+   いちばん見せたいタイトルが目に入らなくなる。
+   games.json に thumb が入れば、自動でサムネ付きに戻る。 */
+.b-card--text .b-in{padding:1.1rem 1rem 1.2rem}
+.b-card--text .b-rank{font-size:1.5rem;line-height:1;margin-bottom:.5rem}
+.b-card--text .b-title{font-size:1rem;margin:.3rem 0 .4rem}
+
+.b-rank{
+  display:block;font-family:var(--font-mono);letter-spacing:.12em;
+  font-size:var(--fs-micro);color:var(--hud-cyan);font-weight:700;
+}
+/* サムネがあるカードでは、番号をサムネの左上に重ねる。
+   基準は .b-card（.b-in を relative にすると、そちらに吸い寄せられる）。 */
+.b-card:not(.b-card--text) .b-rank{
+  position:absolute;left:0;top:0;z-index:2;
+  background:var(--hud-cyan);color:#04231d;padding:.12rem .45rem;
+}
+.b-in{display:block;padding:.75rem .9rem .9rem}
+.b-meta{
+  display:block;font-family:var(--font-mono);font-size:var(--fs-micro);
+  letter-spacing:.08em;color:var(--ink-dim);
+}
+.b-title{display:block;font-weight:700;font-size:var(--fs-body);line-height:1.6;margin:.15rem 0}
+.b-pl{
+  display:block;font-family:var(--font-mono);font-size:var(--fs-micro);
+  letter-spacing:.1em;color:var(--hud-cyan);
+}
+
+/* ---------------------------------------------------------
+   05.5 QAコーナー（開発者インタビュー）
+   ---------------------------------------------------------
+   デザイン参照: https://www.4cs-recruit.jp/interview/interview3/
+   （「Q.」丸バッジ＋太字の質問 → 回答者名＋本文、の2カラム構成）を
+   このサイトのトーン＆マナーに落とし込んだもの。
+     ・バッジは丸ラベルではなく、他ブロックの通し番号（.b-rank / .gp-rank）
+       と同じ「HUDのタグ」表現に寄せてある（cyan地に濃色文字）。
+     ・回答者名とバッジは同じ幅の列に揃えてあり、質問文と回答文の
+       左端が縦にそろって見える（参照サイトも同じ2カラム構成）。
+     ・狭い画面ではラベル列ごと折り返して縦積みになる（メディアクエリ不要）。
+     ・本文の行間は参照サイト同様に広め（1.9）だが、フォントサイズは
+       他ブロックの本文（--fs-body）に合わせて縮小している。
+   --------------------------------------------------------- */
+.b-qa-list{display:flex;flex-direction:column}
+.b-qa-item{padding:1.8rem 0;border-top:1px solid var(--line)}
+.b-qa-item:first-child{border-top:0;padding-top:0}
+.b-qa-q,.b-qa-a{display:flex;flex-wrap:wrap;gap:.15rem .9rem}
+.b-qa-q{margin-bottom:.7rem;align-items:baseline}
+.b-qa-a{align-items:flex-start}
+.b-qa-tag,.b-qa-name{flex:0 0 3.6rem}
+.b-qa-tag{
+  display:inline-block;text-align:center;
+  font-family:var(--font-mono);font-size:var(--fs-micro);font-weight:700;
+  letter-spacing:.08em;color:#04231d;background:var(--hud-cyan);
+  border-radius:999px;padding:.2rem .55rem;
+}
+.b-qa-q p{
+  flex:1 1 16rem;margin:0;font-weight:700;color:var(--ink);
+  font-size:clamp(1rem,2vw,1.08rem);line-height:1.7;
+}
+.b-qa-name{
+  padding-top:.15rem;
+  font-family:var(--font-mono);font-size:var(--fs-meta);
+  letter-spacing:.06em;color:var(--ink-dim);
+}
+.b-qa-a p{
+  flex:1 1 16rem;margin:0;color:var(--ink);
+  font-size:var(--fs-body);line-height:1.9;
+}
+@media (max-width:560px){
+  .b-qa-tag{margin-bottom:.2rem}
+}
+
+/* ---------------------------------------------------------
+   06 細帯（ドキュメンタリー ／ Steam）
+   ---------------------------------------------------------
+   独立セクションにすると、それぞれ見出し＋説明＋ボタンで
+   3行ずつ増える。見出し1行だけの帯に畳んで2つ並べる。
+   --------------------------------------------------------- */
+.b-band{border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--bg-2)}
+.b-band .container{display:grid;grid-template-columns:1fr;gap:0}
+.b-band a{
+  display:block;padding:1.7rem 1.5rem;
+  border-left:1px solid var(--line);
+  transition:background .3s var(--ease-out);
+}
+.b-band a:first-child{border-left:0;padding-left:0}
+.b-band a:hover{background:rgba(0,255,204,.04)}
+.b-band .l{
+  display:block;font-family:var(--font-mono);font-size:var(--fs-meta);
+  letter-spacing:.18em;color:var(--bc,var(--hud-cyan));
+}
+.b-band h3{font-size:1.1rem;margin:.35rem 0 .15rem;letter-spacing:.02em}
+.b-band p{margin:0;font-size:var(--fs-label);color:var(--ink-dim)}
+
+/* ---------------------------------------------------------
+   07 説明会・オープンキャンパス（コンバージョン）
+   ---------------------------------------------------------
+   日付をいちばん強く出す（情報設計.md §4）。
+   --------------------------------------------------------- */
+.b-events{
+  display:grid;gap:1px;background:var(--line);
+  border:1px solid var(--line);margin:0 0 1.8rem;
+}
+.b-ev{
+  background:var(--panel);padding:1rem 1.2rem;
+  display:grid;grid-template-columns:10rem 1fr;gap:0 1.2rem;align-items:baseline;
+}
+.b-d{
+  font-family:var(--font-mono);font-size:1rem;letter-spacing:.06em;
+  color:var(--hud-amber);font-variant-numeric:tabular-nums;
+}
+.b-evt{font-weight:700;font-size:var(--fs-body)}
+
+/* ---------------------------------------------------------
+   フォーカスの可視化
+   ---------------------------------------------------------
+   既存CSSには :focus / :focus-visible の定義が1つも無く、
+   走査線とグローの乗った暗い画面ではブラウザ既定のリングが
+   まず見つけられない。この案の範囲だけ先に足しておく。
+   --------------------------------------------------------- */
+.b-sec a:focus-visible,
+.b-sec button:focus-visible,
+.b-band a:focus-visible,
+.b-film a:focus-visible{outline:2px solid var(--hud-cyan);outline-offset:3px}
+
+/* ---------------------------------------------------------
+   狭い画面
+   --------------------------------------------------------- */
+/* 2列だと3つ目が余るので、3列を維持できない幅では素直に1列へ落とす。 */
+@media (max-width:900px){
+  .b-facts,.b-trio{grid-template-columns:1fr}
+}
+
+@media (max-width:700px){
+  .b-sec{padding:3.2rem 0}
+  .b-quiet{padding:4rem 0}
+  .b-manifest{padding:4rem 0}
+  /* 手で入れた <br> は狭い画面だと二重折り返しになる。行送りだけ残して
+     改行はブラウザに任せ、代わりに1行を短くする（max-width で効かせる）。 */
+  .b-manifest-body{font-size:1rem;line-height:2.15;max-width:22rem}
+  .b-manifest-body p{margin-bottom:1.5rem}
+  /* 写真と引用は縦積み。横並びのまま縮めると、どちらも読めなくなる。 */
+  .b-voice{grid-template-columns:1fr}
+  .b-voice img{aspect-ratio:16/10;height:auto;min-height:0}
+  .b-voice figcaption{padding:1.2rem 1.2rem 1.4rem}
+  /* 1列に落とすと注目5本だけで1,800px を超え、下の導線まで届かなくなる。
+     狭い画面では2列に詰めて、5枚を3行で収める。 */
+  .b-cards{grid-template-columns:repeat(2,1fr);gap:.7rem}
+  .b-title{font-size:var(--fs-label)}
+  .b-ev{grid-template-columns:1fr;gap:.15rem}
+  .b-band .container{grid-template-columns:1fr}
+  .b-band a{border-left:0;border-top:1px solid var(--line);padding-left:0;padding-right:0}
+  .b-band a:first-child{border-top:0}
+  .b-film .b-cap{position:static;padding:.9rem 1.1rem;background:var(--panel)}
+  .b-film .b-play{position:static;margin:0 1.1rem 1.1rem;display:inline-flex}
+  .b-film .b-veil{background:linear-gradient(180deg,rgba(4,7,13,.55),transparent 45%)}
+}
+
+/* 演出を減らす設定のときは動画を止めて poster を出す（WCAG 2.2.2）。
+   再生自体の停止は home-b.js ではなく HTML 側で行う（video に autoplay を
+   付けない分岐が要るため）。ここは保険。 */
+@media (prefers-reduced-motion:reduce){
+  .b-card{transition:none}
+  .b-card:hover{transform:none}
+}
+
+/* ===========================================================
+   00.5 スクロール連動チャットイントロ（index-b拡張仕様.md §1）
+   -----------------------------------------------------------
+   .b-chat-track の高さぶんスクロールする間、.b-chat-stage は
+   position:sticky で画面中央に留まる。8個の .b-chat-slot は見た目を
+   持たない透明要素で、スクロール量を稼ぎつつ home-b.js の
+   IntersectionObserver に「いまどのメッセージの番か」を伝えるためだけに
+   存在する。3D背景（#bg3d）はもともと position:fixed で全ページ共通なので、
+   ここで背景を止める処理は要らない——スクロールしても動かない背景の上に、
+   このステージだけが乗る形に自然となる。
+   =========================================================== */
+.b-chat-intro{position:relative;z-index:2}
+/* 1スロット=60vh。以前は52vh→100vhまで引き上げていた（on/off二値の
+   IntersectionObserverでは短いと「メッセージが敏感にすぐ消える」という
+   ジャンプが目立ったため）。home-b.js側をスクロール量に連続追従する
+   scrub方式に変更し、消え際がジャンプしなくなったので60vhへ戻した。 */
+.b-chat-track{position:relative;--chat-slot-h:60vh}
+.b-chat-stage{
+  position:sticky;top:0;height:100vh;
+  display:flex;align-items:center;justify-content:center;
+  overflow:hidden;pointer-events:none;
+}
+/* 1件目「いよいよTGSだ！」だけ重なるゲーム作品サムネイル。既定は非表示で、
+   3D背景（ロボット）がそのまま透けて見える。home-b.js が背景URLを設定し、
+   アクティブなメッセージが0番のときだけ .on を付ける。 */
+.b-chat-bg{
+  position:absolute;inset:0;z-index:0;
+  background-size:cover;background-position:center;
+  /* opacity はスクロール量に応じて home-b.js が毎フレーム直接書き換える
+     （scrub）。transition を掛けると実スクロール位置より遅れて追従する
+     ため、意図的に付けない。
+     初期値は 1——フェードインはさせず、2件目の登場に合わせてフェード
+     アウトするだけなので、JSが値を書く前から不透明でよい。 */
+  opacity:1;
+}
+.b-chat-bg::after{
+  content:"";position:absolute;inset:0;
+  background:linear-gradient(180deg,rgba(4,7,13,.4),rgba(4,7,13,.78));
+}
+.b-chat-bg.on{opacity:1}
+/* チャットログの表示窓。新着は常にこの下端(bottom:0)に現れ、それより前の
+   メッセージは home-b.js（layoutChat）が新着の高さぶんだけ上へ押し上げる。
+   overflow:hidden の上端からはみ出た時点でそのメッセージの役目は終わる
+   （要望「フェードアウトではなく画面上へ移動、画面外に出たらおしまい」）。
+   mask-image は上端付近だけを薄くフェードさせ、はみ出す瞬間の切断を
+   やわらげるための保険（未対応ブラウザは単純にクリップされるだけ）。 */
+.b-chat-bubbles{
+  position:relative;z-index:1;width:min(680px,88vw);height:50vh;overflow:hidden;
+  -webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 10%);
+  mask-image:linear-gradient(to bottom,transparent 0,#000 10%);
+}
+.b-chat-msg{
+  position:absolute;left:0;right:auto;bottom:0;max-width:78%;margin:0;
+  padding:.85rem 1.2rem;border-radius:1.1rem;
+  background:var(--panel);border:1px solid var(--line);
+  font-family:var(--font-body);font-size:clamp(1rem,2.6vw,1.25rem);
+  line-height:1.6;color:var(--ink);
+  box-shadow:0 12px 32px rgba(0,0,0,.35);
+  opacity:0;transform:translateY(0);
+  /* opacity・transform（左右スライド＋積み上げの上下移動）とも、
+     スクロール量に応じて home-b.js が毎スクロールイベントで直接書き換える
+     （scrub）。ここに transition を掛けると実際のスクロール位置より
+     遅れて追従する「ラバーバンド」感が出てしまうため、意図的に
+     transition なし。will-change は合成レイヤー化によるなめらかさのため。 */
+  will-change:opacity,transform;
+}
+.b-chat-msg.on{opacity:1}
+.b-chat-msg[data-chat-side="l"]{left:0;border-bottom-left-radius:.3rem}
+.b-chat-msg[data-chat-side="r"]{left:auto;right:0;border-bottom-right-radius:.3rem;text-align:right}
+/* 吹き出しの尻尾（資料②のCHINTAIチャットUIを参考にした角丸＋尻尾） */
+.b-chat-msg[data-chat-side="l"]::after{
+  content:"";position:absolute;left:1.1rem;bottom:-.5rem;
+  border:.5rem solid transparent;border-top-color:var(--panel);border-bottom:0;
+}
+.b-chat-msg[data-chat-side="r"]::after{
+  content:"";position:absolute;right:1.1rem;bottom:-.5rem;
+  border:.5rem solid transparent;border-top-color:var(--panel);border-bottom:0;
+}
+.b-chat-slot{height:var(--chat-slot-h)}
+
+/* prefers-reduced-motion: 固定＋クロスフェードをやめ、8件を縦積みでそのまま
+   見せる（class は home-b.js の mountChatIntro が付ける）。 */
+.b-chat-intro--static .b-chat-track{height:auto}
+.b-chat-intro--static .b-chat-stage{
+  position:static;height:auto;display:block;padding:3rem 0;pointer-events:auto;
+}
+.b-chat-intro--static .b-chat-bubbles{
+  height:auto;width:min(680px,88vw);margin:0 auto;overflow:visible;
+  -webkit-mask-image:none;mask-image:none;
+  display:flex;flex-direction:column;gap:.9rem;
+}
+.b-chat-intro--static .b-chat-bg{display:none}
+.b-chat-intro--static .b-chat-msg{position:static;opacity:1;transform:none;max-width:78%}
+.b-chat-intro--static .b-chat-msg::after{display:none}
+.b-chat-intro--static .b-chat-msg[data-chat-side="r"]{align-self:flex-end}
+.b-chat-intro--static .b-chat-msg[data-chat-side="l"]{align-self:flex-start}
+.b-chat-intro--static .b-chat-slot{display:none}
+
+@media (max-width:700px){
+  .b-chat-track{--chat-slot-h:55vh}
+  .b-chat-bubbles{height:44vh}
+  .b-chat-msg{font-size:1rem;max-width:88%}
+}
+
+/* ===========================================================
+   ゲーム一覧：おすすめ5選（index-b拡張仕様.md §3）
+   -----------------------------------------------------------
+   Steamストアのピックアップ枠に相当。毎回ランダムな5本を横並びの帯で見せ、
+   その下の全作品グリッドとの落差を作る。カードの見た目は05注目作品の
+   .b-card と揃えつつ、横スクロールの帯にしている点だけが違う。
+   =========================================================== */
+.games-pick{margin:0 0 2.4rem}
+.games-pick-row{display:flex;gap:1rem;overflow-x:auto;padding:.2rem .2rem 1rem;scrollbar-width:thin}
+.games-pick-card{
+  flex:0 0 auto;width:min(78vw,15rem);position:relative;display:block;
+  border:1px solid var(--line);background:var(--panel);overflow:hidden;cursor:pointer;
+  transition:border-color .25s var(--ease-out),transform .25s var(--ease-out);
+}
+.games-pick-card:hover{border-color:var(--hud-cyan);transform:translateY(-3px)}
+.gp-th{display:block;position:relative;aspect-ratio:16/9;overflow:hidden;background:var(--bg-2)}
+.gp-th img{width:100%;height:100%;object-fit:cover}
+.games-pick-card--text .gp-in{padding:1.3rem 1rem 1.4rem}
+.games-pick-card--text .gp-rank{font-size:1.6rem;margin-bottom:.5rem}
+.gp-rank{
+  display:block;font-family:var(--font-mono);letter-spacing:.1em;
+  font-size:var(--fs-micro);color:var(--hud-cyan);font-weight:700;
+}
+.games-pick-card:not(.games-pick-card--text) .gp-rank{
+  position:absolute;left:0;top:0;z-index:2;
+  background:var(--hud-cyan);color:#04231d;padding:.12rem .5rem;
+}
+.gp-in{display:block;padding:.8rem .9rem .9rem}
+.gp-title{display:block;font-weight:700;font-size:var(--fs-body);line-height:1.55;margin:.2rem 0}
+.gp-badge{display:block;font-family:var(--font-mono);font-size:var(--fs-micro);letter-spacing:.1em;color:var(--hud-cyan)}
+@media (max-width:700px){
+  .games-pick-card{width:min(72vw,13rem)}
+}
+
+/* ===========================================================
+   ドキュメンタリー大見出し（index-b拡張仕様.md §4-1）
+   -----------------------------------------------------------
+   ホームの .display（Oswald）とは別の狙いで、明朝体を使った圧のある見出し
+   にする（資料④の市谷の杜ポスターを参考）。このページの1見出しにしか
+   使わないので、Shippori Mincho は700/800の2ウェイトだけ足してある
+   （index-b.html <head> の Google Fonts リンク参照）。
+   =========================================================== */
+.doc-hero{padding:2.6rem 0 2.2rem;text-align:center}
+.doc-title{
+  margin:0;font-family:'Shippori Mincho',var(--font-body),serif;font-weight:800;
+  font-size:clamp(2.2rem,7vw,4.4rem);line-height:1.25;letter-spacing:.04em;color:var(--ink);
+}
+.doc-title-sub{
+  display:inline-block;margin-top:.3rem;font-weight:700;
+  font-size:clamp(1.1rem,3vw,1.6rem);color:var(--hud-cyan);letter-spacing:.08em;
+}
+.doc-lead{
+  margin:1rem 0 0;font-family:var(--font-mono);font-size:var(--fs-label);
+  letter-spacing:.14em;color:var(--ink-dim);
+}
+@media (max-width:700px){
+  .doc-hero{padding:1.8rem 0 1.6rem}
+}
+
+/* ===========================================================
+   フッター再デザイン（index-b拡張仕様.md §2「スターライトダイブ」移植）
+   -----------------------------------------------------------
+   content.css の .site-footer（帯レイアウト）はここでは1行も変更しない。
+   home-b.css は index-b.html だけが読むので、ここに書く .site-footer の
+   上書きは index.html には一切影響しない。
+   =========================================================== */
+.site-footer{
+  display:block;position:relative;isolation:isolate;overflow:hidden;
+  border-top:0;margin-top:3rem;padding:3.2rem 0 1.6rem;
+  background:
+    radial-gradient(ellipse 820px 380px at 12% -18%, color-mix(in srgb, var(--theme) 32%, transparent), transparent 62%),
+    radial-gradient(ellipse 640px 320px at 90% -12%, color-mix(in srgb, var(--hud-cyan) 20%, transparent), transparent 58%),
+    linear-gradient(180deg,#070a13 0%,#04060d 55%,#020308 100%);
+}
+/* 上端の発光ライン。本文エリアとの境目を作る。 */
+.site-footer::before{
+  content:"";position:absolute;left:0;right:0;top:0;height:2px;z-index:1;
+  background:linear-gradient(90deg,var(--hud-amber),var(--hud-cyan),var(--theme));
+  opacity:.85;
+}
+/* 星屑。位置はランダム風に手打ちした固定値でアニメーションはしない。 */
+.site-footer::after{
+  content:"";position:absolute;inset:0;pointer-events:none;z-index:0;
+  opacity:.5;mix-blend-mode:screen;
+  background-image:
+    radial-gradient(1px 1px at 8% 22%,#fff,transparent 60%),
+    radial-gradient(1px 1px at 22% 68%,#fff,transparent 60%),
+    radial-gradient(1.5px 1.5px at 38% 12%,#fff,transparent 60%),
+    radial-gradient(1px 1px at 52% 78%,#fff,transparent 60%),
+    radial-gradient(1.5px 1.5px at 66% 32%,#fff,transparent 60%),
+    radial-gradient(1px 1px at 76% 58%,#fff,transparent 60%),
+    radial-gradient(1px 1px at 88% 18%,#fff,transparent 60%),
+    radial-gradient(1.5px 1.5px at 96% 72%,#fff,transparent 60%),
+    radial-gradient(1px 1px at 4% 86%,#fff,transparent 60%),
+    radial-gradient(1px 1px at 32% 44%,#fff,transparent 60%),
+    radial-gradient(1px 1px at 60% 6%,#fff,transparent 60%),
+    radial-gradient(1px 1px at 82% 92%,#fff,transparent 60%);
+}
+.site-footer > .container{position:relative;z-index:2}
+
+.footer-grid{display:flex;flex-wrap:wrap;gap:2.2rem;justify-content:space-between;margin-bottom:1.6rem}
+.footer-brand{flex:1 1 260px;max-width:420px}
+.footer-brand .mono{color:var(--ink-dim)}
+/* ヘッダーと同じロゴ画像（依頼: フッターのロゴをヘッダーと同じにする）。
+   header .brand-logo img は clamp(200px,22vw,360px) だが、フッターは
+   横幅が.footer-brandで260〜420pxに絞られているので一回り小さくする。 */
+.footer-logo-link{display:inline-block}
+.footer-logo{height:auto;width:clamp(220px,24vw,340px);display:block}
+
+.footer-nav{display:flex;flex-wrap:wrap;align-content:flex-start;gap:.5rem 1.3rem;flex:1 1 200px}
+.footer-nav a{
+  display:inline-flex;align-items:center;gap:.4rem;
+  padding:.3rem .5rem;margin:-.3rem -.5rem;border-radius:6px;
+  font-family:var(--font-mono);font-size:var(--fs-label);letter-spacing:.04em;
+  color:var(--ink);transition:background .2s var(--ease-out),color .2s var(--ease-out);
+}
+/* ホバー時のピル色は各リンク先ページ自身のテーマカラー（--nc、tokens.css の
+   --c-games 等）。ここで色をハードコードしない。 */
+.footer-nav a .fi{width:14px;height:14px;color:var(--nc);transition:color .2s var(--ease-out)}
+.footer-nav a:hover,.footer-nav a:focus-visible{background:var(--nc);color:#04060d}
+.footer-nav a:hover .fi,.footer-nav a:focus-visible .fi{color:#04060d}
+.footer-nav a:focus-visible{outline:2px solid var(--hud-cyan);outline-offset:2px}
+
+/* 学校公式サイトへの外部リンクだけ、白い楕円に赤文字のボタンにする（依頼）。
+   セレクタの target="_blank" はヘッダーnav・フッダー帯と同じ考え方。
+   ホバー／フォーカスで色を反転し、押している間だけ少し縮める。 */
+.footer-nav a[target="_blank"]{
+  padding:.5rem 1.1rem;margin:0;border-radius:999px;
+  background:#fff;color:var(--nc);
+  transition:background-color .2s var(--ease-out),color .2s var(--ease-out),
+             transform .12s var(--ease-out);
+}
+.footer-nav a[target="_blank"] .fi{color:currentColor}
+.footer-nav a[target="_blank"]:hover,
+.footer-nav a[target="_blank"]:focus-visible{background:var(--nc);color:#fff}
+.footer-nav a[target="_blank"]:hover .fi,
+.footer-nav a[target="_blank"]:focus-visible .fi{color:currentColor}
+.footer-nav a[target="_blank"]:active{transform:scale(.94)}
+@media (prefers-reduced-motion:reduce){.footer-nav a[target="_blank"]{transition:none}}
+
+.footer-sns{display:flex;gap:1.3rem;align-items:center;flex:0 0 auto}
+.sns-btn{display:flex;font-size:1.6rem;color:var(--ink-dim)}
+.sns-btn .fi{width:1em;height:1em}
+/* SNSアカウント未確定の間は非活性表示（index-b.html側で <span role="img"> にしてある）。
+   確定して <a> に差し替わったら下のホバー演出がそのまま効く。 */
+.sns-btn[role="img"]{opacity:.45}
+a.sns-btn{transition:color .2s var(--ease-out),transform .2s var(--ease-out),filter .2s var(--ease-out)}
+a.sns-btn:hover,a.sns-btn:focus-visible{transform:translateY(-3px) scale(1.08)}
+a.sns-btn:focus-visible{outline:2px solid var(--hud-cyan);outline-offset:3px}
+a.sns-btn.sns-instagram:hover{color:#d6249f;filter:drop-shadow(0 4px 10px rgba(214,36,159,.5))}
+a.sns-btn.sns-line:hover{color:#06c755;filter:drop-shadow(0 4px 10px rgba(6,199,85,.5))}
+a.sns-btn.sns-tiktok:hover{color:#fff;filter:drop-shadow(0 4px 10px rgba(255,255,255,.35))}
+a.sns-btn.sns-youtube:hover{color:#ff0000;filter:drop-shadow(0 4px 10px rgba(255,0,0,.5))}
+a.sns-btn.sns-x:hover{color:#fff;filter:drop-shadow(0 4px 10px rgba(255,255,255,.35))}
+
+.footer-bottom{border-top:1px solid var(--line);padding-top:1.1rem;color:var(--ink-dim);font-size:var(--fs-meta)}
+
+@media (max-width:700px){
+  .footer-grid{gap:1.6rem}
+  .footer-sns{flex-basis:100%;justify-content:center}
+}

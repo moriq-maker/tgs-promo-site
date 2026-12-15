@@ -1,0 +1,1269 @@
+/* =========================================================
+   5. ヘッダー / ナビ
+   ========================================================= */
+.site-header{
+  position:fixed;top:0;left:0;right:0;z-index:60;
+  display:flex;align-items:center;justify-content:space-between;gap:1rem;
+  padding:.9rem clamp(1rem,4vw,2.4rem);
+  backdrop-filter:blur(14px);
+  background:linear-gradient(to bottom,rgba(11,14,20,.92),rgba(11,14,20,0));
+  border-bottom:1px solid transparent;
+  transition:border-color .4s,background .4s,opacity .5s,transform .6s var(--ease-io);
+}
+.site-header.solid{border-bottom-color:var(--theme-line);background:rgba(11,14,20,.93)}
+/* 搭乗後（body.cockpit）もヘッダーは隠さず出したままにする（試験実装：
+   「3Dのゲート部屋」をやめ、実際のプロモサイトをそのまま見せてHUDを
+   重ねる方式に変更したため。#browse側の対応は同ファイル内の該当箇所参照）。
+   [M]キーでのuiopenトグルは今は事実上no-opだが、他のHUD要素向けに
+   キー自体は残してある。 */
+body.cockpit.uiopen .site-header{transform:none;opacity:1;pointer-events:auto}
+.brand{display:flex;align-items:center;gap:.75rem;font-family:var(--font-head);font-weight:600;letter-spacing:.1em;text-transform:uppercase}
+.brand .mark{
+  width:36px;height:36px;display:grid;place-items:center;
+  border:1px solid var(--theme);color:var(--theme);
+  clip-path:polygon(22% 0,100% 0,100% 78%,78% 100%,0 100%,0 22%);
+  transition:color .5s,border-color .5s;
+}
+.brand small{display:block;font-family:var(--font-mono);font-size:var(--fs-micro);letter-spacing:.2em;color:var(--ink-dim);font-weight:400}
+/* 校名ロゴ（school-logo.svg、透過）を暗いヘッダーに直接なじませる（プレート・光彩なし）。
+   ロゴ自体に「専門学校 国際理工カレッジ」のマークが入っているので画像は1枚のみ。
+   横長（500:97）なので高さでなく幅で指定する（幅が主制約になる横長画像に
+   height を当てると、狭い画面で縮め方の基準がぶれるため）。
+   ナビが横並びの980px超はナビと共存できる幅に、ハンバーガーに畳まれる980px以下は
+   ロゴがヘッダーの主役になるので大きく広げる。 */
+.brand-logo{padding:0;background:none;box-shadow:none;text-transform:none;letter-spacing:0}
+.brand-logo img{display:block;height:auto;width:clamp(200px,22vw,360px)}
+@media (max-width:980px){
+  .brand-logo img{width:min(52vw,360px)}
+}
+.nav{display:flex;gap:.1rem}
+.nav a{
+  --nc:var(--c-home);
+  position:relative;display:flex;align-items:center;gap:.6rem;
+  padding:.55rem .95rem;font-size:.88rem;font-weight:700;color:var(--ink-dim);
+  transition:color .3s var(--ease-out),background .3s;
+}
+.nav a .fi{font-size:1.05rem;color:var(--nc);transition:transform .35s var(--ease-out),filter .35s}
+.nav a .en{display:block;font-size:var(--fs-micro);letter-spacing:.16em;opacity:.7;font-weight:400}
+.nav a .jp{display:block;font-family:var(--font-body);font-size:.88rem;font-weight:700}
+.nav a::after{content:"";position:absolute;left:.9rem;right:.9rem;bottom:.3rem;height:2px;background:var(--nc);transform:scaleX(0);transform-origin:left;transition:transform .4s var(--ease-out)}
+.nav a:hover,.nav a.active{color:#fff;background:rgba(0,255,204,.05)}
+.nav a:hover::after,.nav a.active::after{transform:scaleX(1)}
+.nav a:hover .fi{transform:translateY(-3px) scale(1.15);filter:drop-shadow(0 0 8px var(--nc))}
+
+/* 学校公式サイトへの外部リンク（04 / SCHOOL）は当初、白い楕円に赤文字の
+   ボタンにしていた（依頼）が、トンマナに対して目立ちすぎるとのことで
+   撤回（依頼）。塗りはやめて他のナビ項目と同じ地の色にしつつ、他は
+   ページ内遷移・これだけ別サイトへ飛ぶという違いが分かるよう、楕円の
+   輪郭線（赤＝--nc）だけは残す（依頼）。
+   ホバー／フォーカスで縁と文字を強調し、押している間だけ少し縮める
+   （:active は指を放した時点で外れるので、戻りの指定は要らない）。 */
+.nav a[target="_blank"]{
+  margin-left:.5rem;padding:.5rem 1.1rem;border-radius:999px;
+  border:1.5px solid var(--nc);
+  background:transparent;color:var(--ink-dim);
+  transition:background-color .3s var(--ease-out),color .3s var(--ease-out),
+             border-color .3s var(--ease-out),transform .12s var(--ease-out);
+}
+.nav a[target="_blank"] .fi{color:var(--nc)}
+.nav a[target="_blank"] .en{opacity:.75}
+/* 下線バーは楕円と二重に見えるので、このリンクでは出さない */
+.nav a[target="_blank"]::after{content:none}
+.nav a[target="_blank"]:hover,
+.nav a[target="_blank"]:focus-visible{
+  background:color-mix(in srgb, var(--nc) 16%, transparent);color:#fff;
+  border-color:var(--nc);
+}
+.nav a[target="_blank"]:active{transform:scale(.94)}
+.nav a[target="_blank"]:hover .fi{filter:none}
+@media (prefers-reduced-motion:reduce){.nav a[target="_blank"]{transition:none}}
+/* 開いたナビ（position:fixed）に潜り込まないよう、ボタン側も重なり順を上げておく */
+.nav-toggle{display:none;position:relative;z-index:1;width:2.4rem;height:2.4rem;padding:0;background:none;border:0;color:var(--hud-cyan);cursor:pointer}
+/* 別アイコンに差し替えるのではなく、3本線の上下2本がその場で回転して
+   ×を形づくる（依頼：「線をそのまま活用する感じ」）。真ん中の線だけ
+   縮んで消える。 */
+.burger{position:relative;display:block;width:1.5rem;height:1rem;margin:0 auto}
+.burger-bar{
+  position:absolute;left:0;width:100%;height:2px;border-radius:1px;background:currentColor;
+  transition:transform .55s var(--ease-io),top .3s var(--ease-io),opacity .25s var(--ease-io);
+}
+.burger-bar:nth-child(1){top:0}
+.burger-bar:nth-child(2){top:calc(50% - 1px)}
+.burger-bar:nth-child(3){top:calc(100% - 2px)}
+/* 「もう一回転」（依頼）：見た目の最終角度は45°／-45°のままだが、
+   405°／-405°を指定してひと巻き余分に回してから×の形に収める。 */
+#nav-toggle[aria-expanded="true"] .burger-bar:nth-child(1){top:calc(50% - 1px);transform:rotate(405deg)}
+#nav-toggle[aria-expanded="true"] .burger-bar:nth-child(2){opacity:0;transform:scaleX(0)}
+#nav-toggle[aria-expanded="true"] .burger-bar:nth-child(3){top:calc(50% - 1px);transform:rotate(-405deg)}
+@media(max-width:980px){
+  .nav{position:fixed;inset:0 0 auto;top:0;padding:5.5rem 1.5rem 2rem;flex-direction:column;background:rgba(11,14,20,.98);transform:translateY(-100%);transition:transform .5s var(--ease-io)}
+  .nav.open{transform:translateY(0)}
+  .nav a{font-size:1.05rem;padding:1rem .4rem;border-bottom:1px solid var(--theme-line)}
+  /* 縦並びでは楕円が横いっぱいに伸びる。区切り線は二重になるので外す。 */
+  .nav a[target="_blank"]{margin:.9rem 0 0;padding:.9rem 1.4rem;border-bottom:0}
+  .nav-toggle{display:block}
+}
+
+/* =========================================================
+   6. ブラウズ画面
+   ========================================================= */
+#browse{position:relative;transition:opacity .5s var(--ease-io),filter .5s var(--ease-io)}
+/* 背景の3Dロボットと文字が重なっても読めるよう、左側を暗く落とすスクリム。
+   z-index:-1だと#bg3d（z-index:0・常時不透明）の後ろに隠れて効かないため、
+   #bg3dより手前・.view（z-index:2）より奥のz-index:1に上げてある。 */
+#browse::before{
+  content:"";position:fixed;inset:0;z-index:1;pointer-events:none;
+  background:
+    linear-gradient(100deg, rgba(8,11,18,.94) 0%, rgba(8,11,18,.8) 16%, rgba(8,11,18,.35) 32%, transparent 46%),
+    linear-gradient(to bottom, rgba(8,11,18,.85) 0%, transparent 22%, transparent 62%, rgba(8,11,18,.9) 100%);
+}
+@media (max-width:900px){
+  /* 「つくる情熱を。」の上の黒グラデーションをなくして、ロボットが
+     見えるようにしよう」（依頼）：以前は画面ほぼ全体を暗くしていたが、
+     ロボットを画面上側に大きく見せる構成にした今は、上側（ロボットの
+     エリア）は完全に透明にし、文字がある下側にだけ向けてグラデーションで
+     暗くする（境界も依頼通りグラデーションでなだらかに）。 */
+  #browse::before{background:linear-gradient(to bottom,transparent 0%,transparent 46%,rgba(8,11,18,.82) 72%,rgba(8,11,18,.92) 100%)}
+}
+body.boarding #browse{opacity:0;filter:blur(14px);pointer-events:none}
+/* 搭乗が終わっても#browse（実サイトそのもの）は隠さず出したままにする
+   （試験実装：抽象的な3Dのゲート部屋ではなく、実際のプロモサイトを
+   壊す体験にするため。HUD側の重ね方は core-3d.css の「搭乗後のHUD
+   オーバーレイ」節、当たり判定は main.js の strikeSite() 参照）。 */
+/* --view-pad-t は .hero-fv 側のスマホ用 min-height 計算でも同じ値を使うため
+   変数化してある（値は今まで通り clamp(7rem,14vh,10rem)）。 */
+.view{--view-pad-t:clamp(7rem,14vh,10rem);padding:var(--view-pad-t) 0 3rem;position:relative;z-index:2}
+.hero-grid{display:grid;gap:1.6rem}
+/* ファーストビュー本体（コピー＋搭乗ボタン）。デスクトップでは単なる縦積みの
+   コンテナ（見た目は今まで通り）。スマホ幅の挙動は responsive.css 側で
+   min-height を足して「搭乗ボタンが画面内に収まり、そこから下（ゲーム画面
+   プレビュー以降）はスクロールしないと見えない」ようにする。 */
+/* CREATE行・説明文を外したぶん文字が減っても、黒背景のヒーロー領域が
+   窮屈にならないよう画面の高さぶんを確保する（依頼）。文字は左揃え
+   （依頼：「二つとも左揃えに」）、上下だけ中央に来るようにしている。 */
+.hero-fv{
+  display:flex;flex-direction:column;align-items:flex-start;justify-content:center;
+  text-align:left;gap:1.6rem;
+  min-height:calc(100vh - var(--view-pad-t) - 3rem);
+  min-height:calc(100dvh - var(--view-pad-t) - 3rem);
+}
+.hero-copy{display:flex;flex-direction:column;align-items:flex-start;gap:1.6rem}
+/* FVの案内テキスト（依頼）。搭乗導線は最下部の[data-board]1つに集約している
+   （情報設計.md §5）ため、初見では「下まで行くと乗れる」ことに気づけない。
+   導線を増やさないよう pointer-events:none の飾りに徹する（§6-2「コックピット
+   に入るのは能動的な選択に限る」＝これを押しても搭乗しない）。動かすのは
+   矢印1つだけに絞る（§8-1「同時に動く演出は1つまで」）。 */
+.hero-scroll-hint{
+  display:flex;align-items:center;flex-wrap:wrap;gap:.5em .8em;margin:0;
+  pointer-events:none;
+}
+.hero-scroll-hint .arrow{color:var(--hud-cyan);animation:heroScrollHint 2.6s ease-in-out infinite}
+.hero-scroll-hint .en{color:var(--hud-cyan);letter-spacing:.24em}
+.hero-scroll-hint .jp{letter-spacing:.04em}
+@keyframes heroScrollHint{
+  0%,100%{transform:translateY(-2px);opacity:.5}
+  50%{transform:translateY(3px);opacity:1}
+}
+@media (prefers-reduced-motion:reduce){.hero-scroll-hint .arrow{animation:none}}
+/* 搭乗中もパネルに同じ #tpl-home が描かれる。すでに乗っている人に
+   「スクロールで搭乗」と出しても意味がないので隠す。 */
+body.cockpit .hero-scroll-hint{display:none}
+/* 「スワイプでロボットに搭乗」の吹き出し案内(.board-hint-*)は撤去済み
+   （過去の試験実装の名残）。搭乗導線は最下部の搭乗ボタン(data-board)1つに
+   集約している（情報設計.md §5、main.js の boardWithBreak() 参照）。 */
+.hero-top{display:flex;flex-wrap:wrap;gap:1rem;justify-content:flex-start;align-items:center}
+@media (min-width:901px){
+  /* PC幅ではブラウズ中のカメラがロボットを画面右へ寄せる
+     （scene.js の BROWSE_CAM_SHIFT_X）ので、行の折り返し幅を左半分
+     程度に収めておく（幅いっぱいまで伸びるとロボットと重なるため）。 */
+  .hero-fv{width:min(640px,54%)}
+}
+@media (max-width:900px){
+  /* TGSスマホ版.png のイメージ（依頼）：スマホ幅はロボットを画面中央に
+     大きく見せたいので、文字を上下中央ではなく下寄りに置いて上を空ける
+     （文字が真ん中にあるとロボットと重なって「背景に隠れる」ように
+     見えていた）。900pxはscene.js側のカメラ切り替え（innerWidth>900）と
+     揃えている。 */
+  .hero-fv{justify-content:flex-end;padding-bottom:clamp(2rem,6vh,3.5rem)}
+}
+
+/* ===========================================================
+   スクロール連動チャットイントロ（index-b.html から移植）
+   -----------------------------------------------------------
+   .b-chat-track の高さぶんスクロールする間、.b-chat-stage は
+   position:sticky で画面中央に留まる。8個の .b-chat-slot は見た目を
+   持たない透明要素で、スクロール量を稼ぎつつ home-extras.js に
+   「いまどのメッセージの番か」を伝えるためだけに存在する。
+   =========================================================== */
+.b-chat-intro{position:relative;z-index:2}
+.b-chat-track{position:relative;--chat-slot-h:60vh}
+/* top:0だと固定ヘッダー（.site-header、z-indexが上）の裏に上端が隠れ、
+   反転後は「新着が上端に出る」ため隠れて見える不具合になっていた。
+   ヘッダーぶんだけ下げて、その高さも差し引く。 */
+.b-chat-stage{
+  position:sticky;top:clamp(5rem,12vh,7rem);height:calc(100vh - clamp(5rem,12vh,7rem));
+  display:flex;align-items:center;justify-content:center;
+  overflow:hidden;pointer-events:none;
+}
+/* 背景は作品サムネイルではなく、「学生クリエイターの挑戦」（.manifest-sec）
+   と同じ地色＋点々グリッド＋テーマ色のうっすらした滲みにした（依頼）。
+   position:fixedにすると、このチャットのセクションより前（ヒーロー等）に
+   まで常時かぶってしまう不具合になったため、position:absoluteに戻した。
+   親の.b-chat-stageがposition:stickyで画面に張り付いているので、結果的に
+   「チャットをスクロールしている間は動かずに固定」という見た目（依頼の
+   意図）はこれで達成できている。 */
+.b-chat-bg{
+  position:absolute;inset:0;z-index:0;pointer-events:none;
+  background:
+    radial-gradient(60% 55% at 12% 0%, color-mix(in srgb, var(--c-home) 16%, transparent), transparent 72%),
+    radial-gradient(circle, rgba(0,255,204,.10) 1px, transparent 1px),
+    rgba(8,11,18,.8);
+  background-size:auto, 22px 22px, auto;
+}
+.b-chat-bubbles{
+  position:relative;z-index:1;width:min(680px,88vw);height:82vh;overflow:hidden;
+  /* 高さは50vh→82vhに拡大（依頼：後半のメッセージが箱の外へ出て消えて
+     いた不具合の修正。8件ぶんの吹き出しが積み上がっても収まる高さにした）。
+     依頼で上下反転：新着は上端に現れ、古いものは下へ押し下げられて
+     下端からフェードして消える（元は上端でフェードしていた）。 */
+  -webkit-mask-image:linear-gradient(to bottom,#000 90%,transparent 100%);
+  mask-image:linear-gradient(to bottom,#000 90%,transparent 100%);
+}
+.b-chat-msg{
+  position:absolute;left:0;right:auto;top:0;max-width:78%;margin:0;
+  padding:.85rem 1.2rem;border-radius:1.1rem;
+  background:var(--panel);border:1px solid var(--line);
+  font-family:var(--font-body);font-size:clamp(1rem,2.6vw,1.25rem);
+  line-height:1.6;color:var(--ink);
+  box-shadow:0 12px 32px rgba(0,0,0,.35);
+  opacity:0;transform:translateY(0);
+  will-change:opacity,transform;
+}
+.b-chat-msg.on{opacity:1}
+/* LINEのトーク画面のような丸いアイコン（依頼）。吹き出し自体を
+   アイコン1個ぶん内側へ寄せて、空いた端にアイコンを置いている。 */
+.b-chat-msg[data-chat-side="l"]{left:2.7rem;border-top-left-radius:.3rem}
+.b-chat-msg[data-chat-side="r"]{left:auto;right:2.7rem;border-top-right-radius:.3rem;text-align:right}
+.b-chat-msg::before{
+  content:"";position:absolute;top:0;width:2.1rem;height:2.1rem;border-radius:50%;
+  background:var(--panel);border:1px solid var(--theme-line);
+  display:flex;align-items:center;justify-content:center;
+  font-size:1.15rem;line-height:1;
+}
+.b-chat-msg[data-chat-side="l"]::before{content:"🙂";left:-2.7rem}
+.b-chat-msg[data-chat-side="r"]::before{content:"😄";right:-2.7rem}
+/* 吹き出しの尻尾も上下反転（上端に付け、上向きに開く） */
+.b-chat-msg[data-chat-side="l"]::after{
+  content:"";position:absolute;left:1.1rem;top:-.5rem;
+  border:.5rem solid transparent;border-bottom-color:var(--panel);border-top:0;
+}
+.b-chat-msg[data-chat-side="r"]::after{
+  content:"";position:absolute;right:1.1rem;top:-.5rem;
+  border:.5rem solid transparent;border-bottom-color:var(--panel);border-top:0;
+}
+.b-chat-slot{height:var(--chat-slot-h)}
+/* prefers-reduced-motion: 固定＋クロスフェードをやめ、8件を縦積みでそのまま
+   見せる（class は home-extras.js の mountChatIntro が付ける）。 */
+.b-chat-intro--static .b-chat-track{height:auto}
+.b-chat-intro--static .b-chat-stage{
+  position:static;height:auto;display:block;padding:3rem 0;pointer-events:auto;
+}
+.b-chat-intro--static .b-chat-bubbles{
+  height:auto;width:min(680px,88vw);margin:0 auto;overflow:visible;
+  -webkit-mask-image:none;mask-image:none;
+  display:flex;flex-direction:column;gap:.9rem;
+}
+.b-chat-intro--static .b-chat-bg{display:none}
+.b-chat-intro--static .b-chat-msg{position:static;opacity:1;transform:none;max-width:78%;left:auto;right:auto}
+/* アイコンはposition:absoluteの基準がずれるため、簡略表示のこちらでは出さない */
+.b-chat-intro--static .b-chat-msg::before{display:none}
+.b-chat-intro--static .b-chat-msg::after{display:none}
+.b-chat-intro--static .b-chat-msg[data-chat-side="r"]{align-self:flex-end}
+.b-chat-intro--static .b-chat-msg[data-chat-side="l"]{align-self:flex-start}
+.b-chat-intro--static .b-chat-slot{display:none}
+@media (max-width:700px){
+  .b-chat-track{--chat-slot-h:55vh}
+  .b-chat-bubbles{height:76vh}
+  .b-chat-msg{font-size:1rem;max-width:76%}
+  .b-chat-msg[data-chat-side="l"]{left:2.3rem}
+  .b-chat-msg[data-chat-side="r"]{right:2.3rem}
+  .b-chat-msg::before{width:1.8rem;height:1.8rem;font-size:1rem}
+  .b-chat-msg[data-chat-side="l"]::before{left:-2.3rem}
+  .b-chat-msg[data-chat-side="r"]::before{right:-2.3rem}
+}
+
+/* ---------------------------------------------------------
+   事実3つ（会期・会場・出展数、index-b.html から移植）
+   ---------------------------------------------------------
+   3つで割り切れる幅か、1列か。auto-fit で2列になると3つ目の右が空き、
+   そこだけ3D背景が透けて「並びが崩れている」ように見える。 */
+.b-facts{
+  display:grid;grid-template-columns:repeat(3,1fr);
+  gap:1px;background:var(--line);border:1px solid var(--line);
+  margin:1.8rem 0 0;
+}
+.b-fact{background:var(--panel);padding:1.1rem 1.2rem}
+.b-fact dt{
+  font-family:var(--font-mono);font-size:var(--fs-meta);
+  letter-spacing:.16em;color:var(--hud-cyan);margin:0;
+}
+.b-fact dd{margin:.2rem 0 0;font-size:1.05rem;font-weight:700;line-height:1.5}
+.b-fact dd small{
+  display:block;font-weight:400;font-size:var(--fs-meta);
+  color:var(--ink-dim);letter-spacing:.02em;
+}
+@media (max-width:700px){
+  .b-facts{grid-template-columns:1fr}
+}
+
+/* ---------------------------------------------------------
+   ドキュメンタリー：左に話数一覧／右に埋め込みプレイヤー（img/ドキュメン
+   タリー.png のイメージ、依頼）
+   ---------------------------------------------------------
+   右パネルはチャットと同じ理由でヘッダーぶんの余白を空けてsticky固定。
+   左の行は選択中／画面中央に来たものが .active になり、右へせり出す。 */
+.doc-layout{display:grid;grid-template-columns:minmax(240px,340px) 1fr;gap:2rem;align-items:start}
+/* PCでは一覧側だけを自前でスクロールさせる箱にする（依頼：「動画は選択で
+   変わるのみで、位置は固定してほしい」）。以前は.doc-player-wrapを
+   position:stickyだけに任せていたが、一番下の話数をクリックして中央へ
+   scrollIntoViewすると、ページ自体がリストの下端近くまで動いてしまい、
+   stickyの固定範囲（.doc-layoutの高さ内）を使い切って動画が画面上に
+   押し出されていた。一覧の高さを画面ぶんに収めてここだけスクロール
+   させれば、ページ側は動かず動画の位置も動かない。 */
+.doc-list{
+  display:flex;flex-direction:column;gap:.8rem;border-left:2px solid var(--line);padding-left:1rem;
+  max-height:calc(100vh - clamp(5rem,12vh,7rem) - 2rem);
+  /* overflow-yだけ指定するとoverflow-xも暗黙にautoになり、下に不要な
+     横スクロールバーが出てしまう仕様がある（依頼：これはいらない）ので
+     明示的にhiddenにしておく。 */
+  overflow-y:auto;overflow-x:hidden;
+  scrollbar-gutter:stable;
+  scrollbar-width:thin;scrollbar-color:var(--theme-line-2) transparent;
+}
+/* ブラウザ標準の白いスクロールバーだと浮いて見えるので、サイトのトーン
+   に合わせた細いバーにする（依頼：「CSSに合ってない変なバー」）。 */
+.doc-list::-webkit-scrollbar{width:6px}
+.doc-list::-webkit-scrollbar-track{background:transparent}
+.doc-list::-webkit-scrollbar-thumb{background:var(--theme-line-2);border-radius:3px}
+.doc-list::-webkit-scrollbar-thumb:hover{background:var(--theme)}
+.doc-row{
+  display:flex;flex-direction:column;gap:.2rem;width:100%;text-align:left;
+  padding:.9rem 1.1rem;border:1px solid var(--line);background:var(--panel);
+  color:var(--ink);cursor:pointer;
+  transition:transform .3s var(--ease-out),background .3s,border-color .3s,box-shadow .3s;
+}
+.doc-row-no{font-family:var(--font-mono);font-size:var(--fs-meta);color:var(--ink-dim);letter-spacing:.1em}
+.doc-row-title{font-weight:700}
+.doc-row-run{font-family:var(--font-mono);font-size:var(--fs-meta);color:var(--ink-dim)}
+.doc-row.active{
+  position:relative;z-index:1;transform:translateX(10px) scale(1.03);
+  background:color-mix(in srgb, var(--c-documentary) 24%, var(--panel));
+  border-color:var(--c-documentary);
+  box-shadow:0 10px 26px -10px var(--c-documentary), inset 0 0 0 1px var(--c-documentary);
+}
+.doc-player-wrap{position:sticky;top:clamp(5rem,12vh,7rem)}
+.doc-player{position:relative;aspect-ratio:16/9;overflow:hidden;border:1px solid var(--theme-line);background:#000}
+.doc-player iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.doc-player-empty{
+  position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:.5rem;
+  font-family:var(--font-mono);color:var(--ink-dim);text-align:center;
+}
+.doc-player-empty span{font-size:1.1rem;letter-spacing:.3em;color:var(--theme-line-2)}
+.doc-player-cap{margin-top:.8rem;color:var(--ink-dim);font-size:var(--fs-body);line-height:1.8}
+@media (max-width:820px){
+  .doc-layout{grid-template-columns:1fr}
+  /* スマホは一覧を独立スクロールの箱にする必要がない（ページと一緒に
+     普通にスクロールしてよい）ので、PC用の高さ制限は解除する。 */
+  .doc-list{max-height:none;overflow-y:visible}
+  /* ドキュスマホ.png の言い直し（依頼）：スマホ幅は選んだ行の直下に動画を
+     差し込む形にした（home-extras.jsのsetDocActiveがDOM上で.doc-player-wrap
+     ごと移動させる）。ここではstaticに戻すのと、行間に馴染むよう余白だけ。 */
+  .doc-player-wrap{position:static;margin:.8rem 0}
+  .doc-row.active{transform:scale(1.02)}
+}
+
+/* ---------------------------------------------------------
+   ホーム側セクションを下層ページ（ゲーム一覧／ドキュメンタリー等）と
+   同じ背景に揃えるための共通スタイル。
+   ---------------------------------------------------------
+   下層ページは body.subpage で #bg3d が18%まで薄くなる（tokens.css）＋
+   地の body::before の点々グリッドが見える、という「ロボットがうっすら
+   透けて見える暗い画面」。ホーム側は subpage が付かず#bg3dが全開のまま
+   なので、.sec-tint だけでは足りない（3Dが眩しすぎて点々が埋もれる）。
+   最初 var(--bg) で完全に不透明にしてしまい「暗すぎる・3Dが消える」と
+   指摘を受けたので、半透明の暗幕（.74〜.85）に直した＝下層ページの
+   「薄く透ける」見え方に近い。 + 点々グリッド + .sec-tintの色味、の
+   3層構成。ホーム並び替え（依頼）で、①ヒーローと⑦JOIN US以外の
+   全セクションをこの背景に統一した。 */
+.manifest-sec::before,.quiet-sec::before,.cta-band::before,.flagship-sec::before,
+.other-games-sec::before,.why-tgs-sec::before,
+.booth-intro-sec::before,.games-showcase-sec::before{
+  content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background:
+    radial-gradient(60% 55% at 12% 0%, color-mix(in srgb, var(--cc) 16%, transparent), transparent 72%),
+    radial-gradient(circle, rgba(0,255,204,.10) 1px, transparent 1px),
+    rgba(8,11,18,.8);
+  background-size:auto, 22px 22px, auto;
+}
+
+/* ---------------------------------------------------------
+   「学生クリエイターの挑戦」（ヒーロー直後のマニフェスト）
+   --------------------------------------------------------- */
+.manifest-sec{text-align:center;padding:5rem 0;position:relative}
+.manifest-sec > .container > .eyebrow{justify-content:center}
+.manifest-sec h2{font-size:clamp(1.7rem,5vw,2.9rem);line-height:1.35;margin:0 0 2rem}
+.manifest-body{margin:0 auto 2.4rem;max-width:34rem;font-size:clamp(1rem,2.1vw,1.15rem);line-height:2.35;color:var(--ink)}
+.manifest-body p{margin:0 0 1.9rem}
+.manifest-body p:last-child{margin-bottom:0}
+@media (max-width:700px){
+  .manifest-sec{padding:4rem 0}
+  .manifest-body{font-size:1rem;line-height:2.15;max-width:22rem}
+  .manifest-body p{margin-bottom:1.5rem}
+}
+
+/* WHY TGS（index-b.htmlの.b-copyと同じ値。home-b.cssをこのページでは
+   読み込んでいないため、同じ見た目のクラスをこちらに複製している）。
+   依頼で中央揃えに変更（index-b本家は左揃えだったが、ここは中央に）。 */
+.why-tgs-sec{text-align:center}
+.why-tgs-sec .eyebrow{justify-content:center}
+.why-copy{
+  font-family:var(--font-head);font-weight:500;
+  font-size:clamp(1.2rem,3.4vw,1.9rem);line-height:1.9;letter-spacing:.02em;
+  margin:.4rem auto 1.8rem;max-width:34ch;
+}
+.why-copy em{font-style:normal;color:var(--hud-cyan)}
+.why-tgs-sec .lead{margin-inline:auto}
+
+/* 「国際理工カレッジ 出展ブース内容説明」（依頼、img/ホーム順番/11.pngの
+   イメージ）。「フォント大きく」の指定どおり見出しを大きめに、本文は
+   読みやすい行間で並べる。 */
+.booth-intro-sec h2{font-size:clamp(1.8rem,4.6vw,2.8rem);line-height:1.35;margin-bottom:1.6rem;max-width:36ch}
+/* 右側が空いていたので写真を追加（依頼）。文章｜写真の2カラムにする。 */
+.booth-intro-grid{display:grid;grid-template-columns:1fr minmax(240px,340px);gap:clamp(1.6rem,4vw,3rem);align-items:start}
+/* 写真枠を置かない場合（ダミー画像を外した状態）。本文が1カラムで全幅を使う */
+.booth-intro-grid--solo{grid-template-columns:1fr}
+.booth-intro-body{font-size:clamp(1rem,1.6vw,1.1rem);line-height:2.1;color:var(--ink)}
+.booth-intro-body p{margin:0 0 1.3rem}
+.booth-intro-body p:last-child{margin-bottom:0}
+/* 単調さ対策：文字量が多いブロックだったので、行ごとに強弱を付けて
+   読み止まりを作る（依頼）。要点（企画〜サウンド）は圧縮して大きく見せ、
+   スクロール時は1行ずつポップアップさせる（.revealは各<p>個別に付与、
+   main.jsのIntersectionObserverが交差ごとに.onを付けて演出する）。 */
+.booth-intro-lead{font-size:clamp(1.1rem,2.2vw,1.3rem);line-height:1.85;font-weight:500}
+.booth-intro-stat{
+  margin:2.2rem 0 1rem;font-family:var(--font-head);font-weight:700;
+  font-size:clamp(1.5rem,3.8vw,2.1rem);line-height:1.5;letter-spacing:.01em;color:var(--ink);
+}
+.booth-intro-stat em{font-style:normal;color:var(--hud-cyan)}
+.booth-intro-stat-sub{font-size:.95rem;line-height:1.9;color:var(--ink-dim)}
+.booth-intro-closing{font-size:clamp(1.05rem,2vw,1.2rem);font-weight:500}
+.booth-intro-media{position:relative;aspect-ratio:3/4;overflow:hidden;border-radius:10px;border:1px solid var(--theme-line)}
+.booth-intro-media img{width:100%;height:100%;object-fit:cover;display:block}
+.booth-intro-media::after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(to bottom, rgba(8,11,18,.4) 0%, transparent 35%, transparent 70%, rgba(8,11,18,.7) 100%);
+}
+@media (max-width:820px){
+  .booth-intro-grid{grid-template-columns:1fr}
+  .booth-intro-media{order:-1;aspect-ratio:16/9}
+}
+
+/* 「学生たちの作成したゲーム紹介」（依頼：「ブースでは何ができるの？」を
+   削除して代わりにこれを設置、見出しは大きく、下にゲーム紹介が並んでいく
+   形）。今は1件（ロボゲームのプレイ動画）だけだが、.games-showcase-item
+   を増やすだけで下に並んでいく作りにしてある。 */
+.games-showcase-h2{font-size:clamp(1.9rem,4.6vw,2.8rem);margin-bottom:2rem}
+.games-showcase-list{display:grid;gap:3.4rem}
+.games-showcase-item h3{font-family:var(--font-head);font-size:clamp(1.2rem,2.6vw,1.6rem);margin:0 0 .6rem}
+.games-showcase-item .lead{margin:0}
+
+/* ---------------------------------------------------------
+   静かな間奏（先生・生徒の声）
+   ---------------------------------------------------------
+   意見改善.png のイメージ（依頼）。写真・ラベル・一言引用は完全に固定、
+   本文（.voice-para）だけを専用の箱（.voice-cycle）の中で段落ごとに
+   「ふわっ」と入れ替える。送りは矢印ボタン＋キーボード↑↓だけに統一
+   （ホイール／タッチスワイプは「操作方法が2通りあって紛らわしい」ため
+   削除。home-extras.js の mountVoiceStage）。ページ自体はこの部品では
+   スクロールが伸びない＝一画面に収まる（依頼：「ホーム自体の長文スワイプ
+   は避けたい」「一画面に収めたい」）。箱の高さは一番長い段落の実測値に
+   固定するので、長文でも箱の中を延々スクロールしなくて済む。
+   --------------------------------------------------------- */
+/* 背景は上の共有ルール（.manifest-sec::before,.quiet-sec::before,
+   .cta-band::before）を参照。 */
+.quiet-sec{padding:6rem 0;overflow:hidden;position:relative}
+.quiet-sec > .container:first-child{margin-bottom:1.8rem}
+.quiet-sec h2{font-size:clamp(1.7rem,5vw,2.9rem);line-height:1.35}
+
+.voice-wrap{position:relative;z-index:1}
+/* 写真は履歴書の証明写真のように左上へ小さく置き、その右にラベルと一言引用、
+   下に本文（.voice-cycle）を回り込ませる（依頼）。以前は「写真列28%｜本文列」の
+   2カラムで、写真が大きいぶん本文が細い柱のように縦長になっていた。
+   .voice-body を display:contents にして、その中身（ラベル・一言引用・本文・
+   送りボタン・出典）を .voice-stage のグリッドへ直接並べている。main.js の
+   voiceHTML() と home-extras.js の gcVoiceHTML() が同じマークアップを共有して
+   いるので、HTMLには触らずCSSだけで両方に効く。 */
+.voice-stage{
+  display:grid;grid-template-columns:auto minmax(0,1fr);
+  column-gap:clamp(1.1rem,3vw,1.9rem);
+  padding:3rem 0;max-width:46rem;
+}
+.voice-body{display:contents}
+/* 写真はラベル＋一言引用の2行ぶんだけ縦に張り、本文以下はその下を全幅で使う。
+   残りは自動配置に任せるので、段落数や一言引用の有無で行番号がずれない。 */
+.voice-photo{grid-column:1;grid-row:1 / span 2;align-self:start;margin-bottom:1.4rem}
+.voice-label,.voice-pull{grid-column:2}
+.voice-cycle,.voice-nav,.voice-cite{grid-column:1 / -1}
+/* 写真の無い声（作品詳細の開発者インタビュー）は1カラム。列2の指定を残すと
+   存在しない列を勝手に作ってしまうので、全部1列目に戻す。 */
+.voice-stage:not(:has(.voice-photo)){grid-template-columns:minmax(0,1fr)}
+.voice-stage:not(:has(.voice-photo)) .voice-label,
+.voice-stage:not(:has(.voice-photo)) .voice-pull{grid-column:1 / -1}
+/* 教員パートだけ写真を右上へ（左右で視線を振る狙いは以前のまま。写真の
+   大きさは学生側と同じ証明写真サイズに揃える）。段落全体も右端に寄せる。 */
+.voice-reverse .voice-stage{grid-template-columns:minmax(0,1fr) auto;margin-left:auto}
+.voice-reverse .voice-photo{grid-column:2}
+.voice-reverse .voice-label,.voice-reverse .voice-pull{grid-column:1}
+/* 「千葉に、これだけゲームを作れる学生がいる。」のような、その声いちばんの
+   一文だけを先に大きく見せる一言引用（index-b.html の .b-pull と同じ値）。
+   段落サイクルの対象外＝写真と同じく常に固定表示のまま。 */
+.voice-pull{
+  font-family:var(--font-head);font-weight:700;
+  font-size:clamp(1.6rem,4.2vw,2.6rem);line-height:1.35;letter-spacing:.01em;
+  color:var(--ink);margin:0 0 1.4rem;
+}
+/* 写真をHUDモニタ風に。角の切り欠き・走査線は.showcase/.hud-cardと同じ質感
+   （corners/brk）を流用し、常時ほんのり発光させて「見られている」感を出す。 */
+.voice-photo{
+  --corner:13px;
+  position:relative;aspect-ratio:3/4;overflow:hidden;
+  width:clamp(100px,12vw,132px);
+  border:1px solid var(--theme-line);
+  animation:voiceGlow 4.5s ease-in-out infinite;
+}
+/* developer.jpg（集合写真）だけ横長素材のため、この枠だけ実素材と同じ4:3に。
+   人物が並んで写っているぶん証明写真サイズだと顔が潰れて誰も判別できない
+   ので（依頼：「集合写真なのであれは大きくして」）、学生側だけ幅を倍以上に
+   取り、そのぶん段落の最大幅も広げて一言引用が細くならないようにする。 */
+[data-voice="student"] .voice-photo{aspect-ratio:4/3;width:clamp(200px,28vw,300px);--corner:18px}
+[data-voice="student"] .voice-stage{max-width:54rem}
+/* ゆっくり明滅する縁取り。「見られている」感を静かに足すだけなので、
+   数値の振れ幅は小さく保つ（激しく点滅させない）。 */
+@keyframes voiceGlow{
+  0%,100%{box-shadow:0 0 0 1px rgba(8,11,18,.6), 0 0 40px -20px var(--theme)}
+  50%{box-shadow:0 0 0 1px rgba(8,11,18,.6), 0 0 60px -14px var(--theme)}
+}
+.voice-photo img{
+  width:100%;height:100%;object-fit:cover;display:block;
+  filter:grayscale(30%) contrast(105%);
+}
+.voice-photo::after{
+  content:"";position:absolute;inset:0;z-index:1;pointer-events:none;
+  background:repeating-linear-gradient(to bottom,rgba(0,0,0,.25) 0 1px,transparent 1px 3px);
+  opacity:.3;
+}
+.voice-photo > .corners,.voice-photo > .brk{position:absolute;inset:0;z-index:2;pointer-events:none}
+/* 写真を証明写真サイズに縮めたので、角の切り欠きも小さくする（22px/8pxの
+   ままだと枠の半分近くを切り欠きが占めてしまう）。大きさは写真ごとに
+   --corner で決める（集合写真の学生側だけ大きめ）。 */
+.voice-photo > .corners::before,.voice-photo > .corners::after,
+.voice-photo > .brk::before,.voice-photo > .brk::after{
+  content:"";position:absolute;width:var(--corner);height:var(--corner);border:1px solid var(--theme);opacity:.8;
+}
+.voice-photo > .corners::before{top:5px;left:5px;border-right:0;border-bottom:0}
+.voice-photo > .corners::after{top:5px;right:5px;border-left:0;border-bottom:0}
+.voice-photo > .brk::before{bottom:5px;left:5px;border-right:0;border-top:0}
+.voice-photo > .brk::after{bottom:5px;right:5px;border-left:0;border-top:0}
+.voice-label{
+  display:inline-flex;align-items:center;gap:.6em;
+  font-family:var(--font-mono);font-size:var(--fs-label);
+  letter-spacing:.3em;color:var(--theme);margin-bottom:1.6rem;
+}
+/* 「録っている最中」感の点滅ドット。.badge .dotled と同じ@keyframes blinkを流用 */
+.voice-label .rec-dot{width:6px;height:6px;border-radius:50%;background:currentColor;animation:blink 1.3s infinite}
+
+/* 本文を1段落ずつ「ふわっ」と入れ替える箱（依頼：一画面に収めたい、長文でも
+   箱の中を延々スクロールさせたくない）。ネイティブスクロールはさせず、
+   高さは home-extras.js が一番長い段落の実測値に固定するので、どの段落に
+   切り替わっても箱からはみ出さない。ホイール／上スワイプ／矢印ボタンで
+   1段落ずつ進む操作は home-extras.js が受け持つ（ここはCSSの見た目だけ）。 */
+.voice-cycle{
+  position:relative;overflow:hidden;
+  border-left:2px solid var(--theme-line-2);
+  touch-action:none;cursor:grab;
+}
+.voice-cycle:active{cursor:grabbing}
+.voice-cycle:focus-visible{outline:1px solid var(--theme);outline-offset:2px}
+/* top+left+rightだけ固定し、bottomは指定しない＝高さは中身に応じたauto。
+   以前ここをinset:0（top/bottom両方0）にしていたせいで、JSがscrollHeight
+   を測る一番最初の時点では.voice-cycle側にまだ高さが無く、段落の高さが
+   0に潰れて測定されてしまい、箱がほぼ潰れて（矢印だけが目立って）文が
+   ほとんど見えない不具合になっていた。 */
+.voice-para{
+  position:absolute;top:0;left:1.4rem;right:0;margin:0;
+  font-family:var(--font-body);font-weight:700;color:var(--ink);
+  font-size:clamp(1.05rem,2vw,1.4rem);line-height:1.85;letter-spacing:.01em;
+  opacity:0;transform:translateY(40px);
+  transition:opacity .5s var(--ease-out),transform .5s var(--ease-out);
+  will-change:opacity,transform;
+}
+.voice-para.on{opacity:1;transform:translateY(0)}
+/* 既読（現在より前）は上へ抜けた状態で待機。まだ出番前（デフォルト）は
+   下で待機。これでcurrentが進むたびに「上へ消える／下から現れる」が
+   自然に起きる。 */
+.voice-para.before{opacity:0;transform:translateY(-40px)}
+/* Q&A形式（依頼：一問一答をカードで送る）。.voice-paraの直書きテキスト用
+   フォント指定はQ/A行それぞれのバッジ＋テキストで上書きする。 */
+.voice-para.voice-qa{display:flex;flex-direction:column;gap:1.1rem;font-weight:400}
+.voice-qa-row{display:flex;align-items:flex-start;gap:.9rem}
+.voice-qa-badge{
+  flex:none;width:1.9rem;height:1.9rem;display:grid;place-items:center;
+  font-family:var(--font-mono);font-size:.8rem;font-weight:700;
+  border:1px solid var(--theme-line-2);color:var(--theme);background:var(--theme-soft);
+}
+.voice-qa-badge--a{background:var(--theme);border-color:var(--theme);color:#04070b}
+.voice-qa-text{margin:.25rem 0 0}
+.voice-qa-q .voice-qa-text{
+  font-family:var(--font-head);font-weight:700;color:var(--ink);
+  font-size:clamp(1.1rem,2.2vw,1.35rem);line-height:1.5;
+}
+.voice-qa-a .voice-qa-text{
+  font-family:var(--font-body);font-weight:400;color:var(--ink-dim);
+  font-size:clamp(.95rem,1.8vw,1.15rem);line-height:1.85;
+}
+/* 送りボタン＋件数。段落が2つ以上あるページでだけ描かれる（main.js側）。
+   ホイール／スワイプが効かない環境でも必ず全段落へ辿り着けるようにする。 */
+.voice-nav{display:flex;align-items:center;gap:.9rem;margin:.9rem 0 0 1.4rem}
+.voice-nav-btn{
+  width:2rem;height:2rem;display:grid;place-items:center;flex:none;
+  border:1px solid var(--theme-line-2);background:transparent;color:var(--theme);
+  font-size:.72rem;line-height:1;cursor:pointer;
+  transition:border-color .2s,background .2s,opacity .2s;
+}
+.voice-nav-btn:hover{border-color:var(--theme);background:var(--theme-soft)}
+.voice-nav-btn:disabled{opacity:.3;cursor:default;pointer-events:none}
+.voice-count{font-size:var(--fs-meta);letter-spacing:.1em;color:var(--ink-dim)}
+.voice-cite{margin-top:1.2rem;font-family:var(--font-mono);color:var(--ink-dim)}
+.voice-cite::before{content:"— "}
+@media (prefers-reduced-motion: reduce){
+  .voice-para{transition:opacity .2s linear}
+  .voice-para.on,.voice-para.before{transform:none}
+}
+
+/* ---------------------------------------------------------
+   締めのCTA（LPの最後の一枚）
+   ---------------------------------------------------------
+   FVの搭乗導線を、締めの一言とセットでもう一度だけ置く。中央寄せで
+   他のセクションより余白を大きく取り、「最後の一押し」として独立させる。
+   --------------------------------------------------------- */
+.cta-band{padding:7rem 0 8rem;text-align:center;overflow:hidden}
+.cta-inner{display:grid;justify-items:center;gap:1.1rem;max-width:46rem}
+.cta-inner .eyebrow{justify-content:center}
+.cta-title{
+  font-size:clamp(2rem,5.5vw,3.6rem);letter-spacing:.01em;
+  color:#fff;
+}
+.cta-title br{display:block}
+.cta-inner .lead{max-width:38ch}
+.cta-band .btn-row{margin-top:.6rem;justify-content:center}
+/* 「他の学生たちの作品を見る」は左揃えのまま（依頼）。responsive.css側の
+   モバイル用.btn-row（縦積み＋幅いっぱい＋中央寄せ文字）を、この
+   ボタンだけ元の横並び・左揃え・幅自動に戻す。 */
+.other-games-sec .btn-row{flex-direction:row;align-items:flex-start;justify-content:flex-start}
+.other-games-sec .btn-row .btn{width:auto;justify-content:center}
+
+/* ---------------------------------------------------------
+   「ブースでは何ができるの？」（AT THE BOOTH、index-b.html から移植）
+   --------------------------------------------------------- */
+.b-trio{
+  display:grid;grid-template-columns:repeat(3,1fr);
+  gap:1px;background:var(--line);border:1px solid var(--line);
+  margin-top:1.8rem;
+}
+.b-trio > div{background:var(--panel);padding:1.5rem 1.3rem}
+.b-trio .g{font-size:1.5rem;line-height:1;display:block;margin-bottom:.6rem}
+.b-trio h3{font-size:1.05rem;margin:0 0 .25rem;letter-spacing:.02em}
+.b-trio p{margin:0;color:var(--ink-dim);font-size:var(--fs-body);line-height:1.75}
+@media (max-width:700px){
+  .b-trio{grid-template-columns:1fr}
+}
+
+/* ---------------------------------------------------------
+   「サイト内のロボットを操れる！？」（FLAGSHIP）
+   ---------------------------------------------------------
+   index-b.html 本家は動画（.b-film/.b-video）だが、そこまでは移植せず
+   ポスター画像だけを使った軽量版。 */
+/* 見出しは「TGSの前に、もう遊べる。」（.sec-head h2、base.css）と
+   同じ大きさに揃える（依頼）。 */
+.flagship-sec h2{font-size:clamp(1.8rem,4.2vw,3.2rem);letter-spacing:.02em;margin:.5rem 0 .7rem}
+.flagship-sec .btn-row{justify-content:center}
+.flagship-media{
+  position:relative;
+  margin-top:1.6rem;border-radius:10px;overflow:hidden;
+  border:1px solid var(--theme-line);
+}
+.flagship-media img,.flagship-media video{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover}
+/* 黒グラデーションを重ねて、他のセクションと同じ暗いトーンに馴染ませる
+   （依頼）。上下だけ暗く落として、真ん中は写真がそのまま見えるように。 */
+.flagship-media::after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(to bottom, rgba(8,11,18,.55) 0%, transparent 30%, transparent 70%, rgba(8,11,18,.75) 100%);
+}
+
+/* 搭乗ボタン（.board-btn）だけのホバー仕様（依頼）。
+   .btn の既定ホバー（色が流れ込む::beforeスライド＋淡いグロー）は
+   分かりにくいとのことなので、この場所だけ廃止して、代わりに
+   「枠線が光る」＋「手前にせり出す」ホバーに差し替えた。 */
+.board-btn{transition:transform .25s var(--ease-out), box-shadow .25s var(--ease-out)}
+.board-btn::before{transition:none;transform:translateX(-101%) !important}
+.board-btn:hover{
+  transform:translateY(-3px) scale(1.03);
+  box-shadow:
+    inset 0 0 0 1px var(--bc),
+    0 0 0 1px var(--bc),
+    0 0 22px -2px var(--bc),
+    0 10px 26px -10px rgba(0,0,0,.6);
+}
+
+/* ---------------------------------------------------------
+   「次は、あなたが作る番です。」（学校誘導・締めのCTAのさらに下）
+   --------------------------------------------------------- */
+.join-sec h2{font-size:clamp(1.5rem,4vw,2.4rem);letter-spacing:.02em;margin:0 0 .6rem;line-height:1.4}
+.join-sec .lead{margin:0 0 1.8rem}
+/* 外部サイトへ出ることを示す矢印。文言を足さずに済ませる。 */
+.join-ext{font-size:.85em;opacity:.8}
+/* 主導線の下に小さく置く補助リンク。指で押せる高さ（44px）を確保する。
+   通常は白い楕円に赤文字、ホバー／フォーカスで色を反転させる。押している
+   間だけ少し縮め、指を放すと元へ戻る（:active はボタンを離した時点で
+   外れるので、戻りの指定は要らない）。 */
+.join-sub{margin:.7rem 0 0;font-size:var(--fs-label)}
+.join-sub a{
+  display:inline-flex;align-items:center;gap:.5em;min-height:44px;
+  padding:0 1.3rem;border-radius:999px;
+  background:#ffffff;color:var(--c-school);font-weight:700;
+  transition:background-color .25s var(--ease-out),color .25s var(--ease-out),
+             transform .12s var(--ease-out);
+}
+.join-sub a:hover,
+.join-sub a:focus-visible{background:var(--c-school);color:#fff}
+.join-sub a:active{transform:scale(.94)}
+@media (prefers-reduced-motion:reduce){.join-sub a{transition:none}}
+
+/* ---------------------------------------------------------
+   ゲーム画面（ヒーロー / 画面幅いっぱい）
+   ---------------------------------------------------------
+   .container（width:min(1240px,92vw)）の中に置いたまま、左右の余白を
+   打ち消して画面幅まで広げる。margin-inline:calc(50% - 50vw) は
+   「自分の左端を画面の左端まで戻す」ぶんの負のマージン。
+   body に overflow-x:hidden があるので横スクロールは出ない。
+
+   高さは 16:9 を基本に、広い画面で縦に伸びすぎないよう max-height で止め、
+   狭い画面では小さくなりすぎないよう min-height で支える。中の画像は
+   object-fit:cover なので、はみ出したぶんは中央基準で切り取られる。
+   --------------------------------------------------------- */
+.showcase{
+  position:relative;overflow:hidden;
+  width:100vw;margin-inline:calc(50% - 50vw);margin-top:2.4rem;
+  aspect-ratio:16/9;max-height:min(70vh,660px);min-height:230px;
+  border-block:1px solid var(--theme-line);
+  background:linear-gradient(140deg,var(--theme-soft),rgba(255,255,255,.02));
+}
+/* 走査線。サムネ（.hud-thumb::after）と同じ質感で機体のモニタらしく見せる */
+.showcase::after{
+  content:"";position:absolute;inset:0;z-index:1;pointer-events:none;
+  background:repeating-linear-gradient(to bottom,rgba(0,0,0,.25) 0 1px,transparent 1px 3px);
+  opacity:.45;
+}
+.showcase > .corners,.showcase > .brk{position:absolute;inset:0;z-index:4;pointer-events:none}
+.showcase > .corners::before,.showcase > .corners::after,
+.showcase > .brk::before,.showcase > .brk::after{
+  content:"";position:absolute;width:26px;height:26px;border:1px solid var(--theme-line-2);
+}
+.showcase > .corners::before{top:10px;left:10px;border-right:0;border-bottom:0}
+.showcase > .corners::after{top:10px;right:10px;border-left:0;border-bottom:0}
+.showcase > .brk::before{bottom:10px;left:10px;border-right:0;border-top:0}
+.showcase > .brk::after{bottom:10px;right:10px;border-left:0;border-top:0}
+
+.sc-track{position:absolute;inset:0}
+/* 送りは重ねてクロスフェード。横に流すとヒーローの文字まで一緒に動いて見える */
+.sc-slide{position:absolute;inset:0;opacity:0;visibility:hidden;transition:opacity .7s var(--ease-io),visibility .7s}
+.sc-slide.on{opacity:1;visibility:visible}
+.sc-media{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+
+/* 画像が入るまでの枠（情報設計.md §7：空欄にせず、準備中と明示する） */
+.sc-wait{
+  position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:.7rem;
+  font-family:var(--font-mono);color:var(--ink-dim);text-align:center;
+  /* 下は作品名の帯（.sc-cap）が乗るので、その高さぶん空けて上寄りに中心を取る */
+  padding:1rem 1rem 4.5rem;
+  background:
+    repeating-linear-gradient(45deg,rgba(0,255,204,.045) 0 14px,transparent 14px 28px),
+    rgba(8,11,18,.5);
+  background:
+    repeating-linear-gradient(45deg,color-mix(in srgb,var(--theme) 11%,transparent) 0 14px,transparent 14px 28px),
+    rgba(8,11,18,.5);
+}
+.sc-wait .fi{width:44px;height:44px;color:var(--theme);opacity:.6}
+.sc-wait b{font-size:1.1rem;letter-spacing:.3em;color:var(--theme-line-2);opacity:.9}
+.sc-wait span{font-family:var(--font-body);font-size:var(--fs-meta);letter-spacing:.1em}
+
+/* 作品名の帯。画像の明暗に左右されないよう下から黒を敷く */
+.sc-cap{
+  position:absolute;left:0;right:0;bottom:0;z-index:2;
+  display:flex;flex-wrap:wrap;align-items:baseline;gap:.4rem .9rem;
+  padding:2.6rem clamp(1rem,4vw,2.4rem) 1.1rem;
+  background:linear-gradient(to top,rgba(8,11,18,.94),rgba(8,11,18,.6) 45%,transparent);
+}
+.sc-no{font-size:var(--fs-meta);letter-spacing:.14em;color:var(--hud-cyan);color:color-mix(in srgb, var(--theme) 58%, var(--ink))}
+.sc-title{font-family:var(--font-head);font-weight:600;font-size:clamp(1.1rem,2.4vw,1.6rem);line-height:1.2}
+.sc-sub{font-size:var(--fs-meta);letter-spacing:.06em;color:var(--ink-dim)}
+
+/* 送りボタン。スマホでも指で押せる大きさを先に決めてから中の矢印を置く */
+.sc-arrow{
+  position:absolute;top:50%;z-index:3;transform:translateY(-50%);
+  display:grid;place-items:center;width:48px;height:48px;
+  border:1px solid var(--theme-line-2);background:rgba(8,11,18,.6);color:var(--hud-cyan);
+  color:color-mix(in srgb, var(--theme) 45%, var(--ink));
+  cursor:pointer;transition:background .25s,border-color .25s,color .25s;
+}
+.sc-arrow:hover{background:var(--theme-soft);border-color:var(--theme);color:var(--ink)}
+.sc-arrow .fi{width:18px;height:18px}
+.sc-arrow.prev{left:clamp(.6rem,2vw,1.4rem)}
+.sc-arrow.next{right:clamp(.6rem,2vw,1.4rem)}
+
+/* インジケータ。押しやすさのため、見た目の線より広い当たり判定を padding で作る */
+.sc-dots{position:absolute;right:clamp(1rem,4vw,2.4rem);bottom:1.1rem;z-index:3;display:flex;gap:.3rem}
+.sc-dot{
+  width:34px;padding:.7rem 0 .35rem;border:0;background:none;cursor:pointer;
+  -webkit-tap-highlight-color:transparent;
+}
+.sc-dot::before{content:"";display:block;height:3px;background:rgba(238,244,250,.3);transition:background .3s,box-shadow .3s}
+.sc-dot.on::before{background:var(--theme);box-shadow:0 0 10px var(--theme)}
+.btn-row{display:flex;flex-wrap:wrap;gap:.9rem;margin-top:1.8rem}
+.grid-cards{display:grid;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
+.grid-tiles{display:grid;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+/* 依頼：ゲーム一覧（30〜40件想定）は幅にかかわらず横3枚固定でずらっと
+   並べる（auto-fitのままだと広い画面で4枚以上に増えて「3枚」の指定に
+   ならないため）。スマホ幅は responsive.css の
+   .grid-tiles[data-cards="games"]（横3枚→2枚）が上書きする。 */
+.grid-tiles.games-grid{grid-template-columns:repeat(3,1fr)}
+
+/* =========================================================
+   ゲーム一覧ページ：STEAMカルーセル＋ジャンル選択カルーセル
+   （img/ゲーム一覧1.png・img/学生作品一覧2.png のイメージ、依頼）
+   ---------------------------------------------------------
+   .gc-frame内は横に並べた.gc-slideを.gc-trackごとtranslateXで送る
+   （左右にはっきり「スライド」して見えるように、他の場所で使っている
+   position:absoluteの.sc-slideクロスフェードとは別方式にしている）。
+   矢印は枠の外側に大きな三角で置き、暗い背景でも見失わないようにする。
+   バッジは.badge/.badge.rec/.dotled（base.css）をそのまま流用。
+   中身は home-extras.js が組む。
+   ========================================================= */
+.games-title-box{
+  display:inline-block;margin:0 0 1.6rem;padding:.9rem 1.4rem;
+  border:1px solid var(--theme-line);
+  background:linear-gradient(140deg, color-mix(in srgb, var(--theme) 16%, rgba(8,11,18,.88)), rgba(8,11,18,.88));
+}
+.games-title-box .en{
+  display:block;font-family:var(--font-head);font-weight:700;letter-spacing:.02em;
+  font-size:clamp(1.6rem,3.8vw,2.2rem);color:var(--ink);
+}
+.games-title-box .en::after{content:".";color:var(--theme)}
+.games-title-box .jp{
+  display:block;margin-top:.2rem;font-size:clamp(.82rem,1.6vw,.95rem);letter-spacing:.1em;color:var(--ink-dim);
+}
+/* 「学生ピックアップ作品」を大きくしたぶん、こちらも大きく（依頼）。
+   上との間隔は.hud-dividerのmarginで確保しているので、ここは下だけ。 */
+.games-h2{font-family:var(--font-head);font-size:clamp(1.9rem,4.6vw,2.7rem);margin:0 0 1.5rem}
+
+.game-carousel{margin-bottom:1rem}
+.gc-frame-row{position:relative;display:flex;align-items:center;gap:clamp(.4rem,1.6vw,1rem)}
+.gc-frame{
+  position:relative;overflow:hidden;flex:1 1 auto;min-width:0;
+  aspect-ratio:16/9;max-height:min(56vh,520px);min-height:200px;
+  border:1px solid var(--theme-line);
+  background:linear-gradient(140deg,var(--theme-soft),rgba(255,255,255,.02));
+}
+.gc-frame::after{                        /* 走査線。.showcase::afterと同じ質感 */
+  content:"";position:absolute;inset:0;z-index:1;pointer-events:none;
+  background:repeating-linear-gradient(to bottom,rgba(0,0,0,.25) 0 1px,transparent 1px 3px);
+  opacity:.4;
+}
+.gc-track{position:absolute;inset:0;display:flex;height:100%;transition:transform .5s var(--ease-io)}
+.gc-slide{position:relative;flex:0 0 100%;width:100%;height:100%}
+.gc-media{position:absolute;inset:0;display:grid;place-items:center;filter:grayscale(20%)}
+.gc-media .gicon{width:4rem;height:4rem;opacity:.85}
+/* 依頼：「写真またはプレイ動画」。動画のときは白黒フィルタを外し、
+   iframeを枠いっぱいに敷く。 */
+.gc-media-video{filter:none}
+.gc-media-video iframe{width:100%;height:100%;border:0;display:block}
+.gc-slide img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+
+/* 送りボタン。枠の外側に置いて、暗い画面でも埋もれない大きな三角にする */
+.gc-arrow{
+  flex:0 0 auto;display:grid;place-items:center;
+  width:clamp(2.2rem,6vw,3rem);aspect-ratio:1;padding:0;
+  border:0;background:none;cursor:pointer;line-height:1;
+  font-size:clamp(1.6rem,4.4vw,2.4rem);color:var(--hud-amber);
+  filter:drop-shadow(0 2px 6px rgba(0,0,0,.55));
+  transition:transform .2s,filter .2s;
+}
+.gc-arrow:hover{transform:scale(1.15)}
+.gc-arrow:active{transform:scale(.92)}
+/* 依頼：端まで行ったら矢印を消す。JS側は.hiddenを付けるだけだが、
+   .gc-arrowがdisplay:gridを指定しているとブラウザ既定の[hidden]より
+   詳細度で負けて消えない（同じ詳細度でも順序が先のため）。ここで
+   明示的に上書きする。 */
+.gc-arrow[hidden]{display:none}
+
+/* ボタンは写真（.gc-frame）の右端の縦ラインに揃える（依頼）。.gc-frame-row
+   は矢印ぶんだけ写真の右端が内側に入っているので、同じだけ右パディングを
+   足して.gc-name-rowの右端を写真の右端に合わせている。 */
+.gc-info{padding:1.2rem clamp(2.6rem,7vw,4rem) 0 .2rem}
+.gc-name-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.6rem 1.2rem;margin:0 0 .6rem}
+.gc-info .gc-name{font-family:var(--font-head);font-weight:700;font-size:clamp(1.3rem,3.2vw,1.7rem);margin:0}
+.gc-info .gc-genre{font-size:clamp(1rem,2.4vw,1.15rem);color:var(--ink);margin:0 0 .7rem}
+.gc-info .gc-genre b{color:var(--theme)}
+.gc-info .gc-desc{font-size:var(--fs-body);color:var(--ink-dim);line-height:1.9;margin:0}
+/* 依頼：「開発者の声（ホームのを参考）」。.voice-stageはホームの
+   セクション全幅前提の余白(3rem 0)なので、この中では詰める。 */
+.gc-info .voice-stage{padding:1.8rem 0 .4rem;margin-top:.6rem;border-top:1px solid var(--line)}
+/* 作品名の横に置く導線ボタン（.btnの縮小版。塗りスライドのホバー演出は
+   そのまま流用）。少し大きめに（依頼）。 */
+.gc-play-btn{padding:.65rem 1.35rem;font-size:.82rem;letter-spacing:.08em;gap:.5rem}
+.gc-play-btn .fi{width:16px;height:16px}
+
+/* 縦1×横10（依頼）。画面が狭くて10個ぶんの幅が取れないときは
+   折り返さず、横スクロールで1行のまま見せる。 */
+/* grid-auto-columnsを1frにしていると、PCの広い画面では10個をめいっぱい
+   引き伸ばしてボタンが巨大化してしまっていた（依頼：直したい）。固定サイズ
+   にして、画面が狭いときだけ横スクロールで収める。 */
+.genre-picker{
+  display:grid;grid-auto-flow:column;grid-auto-columns:4.4rem;justify-content:start;
+  gap:.5rem;overflow-x:auto;padding-bottom:.3rem;margin:0 0 1.3rem;
+  scrollbar-width:thin;
+}
+/* 学年ピッカー（依頼：ジャンルの上に復活）。依頼で「ジャンルと大きさを
+   同じにしてほしい・小さくて見づらい」とのことなので、専用の狭い列幅は
+   やめてジャンルと完全に同じ大きさ（.genre-pickerそのまま）で揃えた。 */
+/* アイコンの下にジャンル名（依頼：試しに）。文字が入るぶんだけ正方形は
+   やめて、縦積みにした。長い名前（例：ボード・カードゲーム）は2行で
+   折り返して止める。 */
+.genre-btn{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.35rem;
+  /* 依頼：学年ボタンはアイコンが無く文字だけなので、幅は揃っても高さが
+     コンテンツ分だけ縮んで低くなっていた（縦幅も揃えてほしいとの依頼）。
+     min-heightで、アイコン付きのジャンルボタンと同じ高さの下限を持たせる。 */
+  min-height:4.4rem;
+  padding:.6rem .25rem;cursor:pointer;
+  border:1px solid var(--line);background:rgba(15,23,36,.5);
+  transition:border-color .2s,background .2s,transform .2s,box-shadow .2s;
+}
+.genre-btn .gicon{width:1.4rem;height:1.4rem;flex:none}
+.genre-btn .g-name{
+  font-size:.6rem;line-height:1.2;letter-spacing:.02em;color:var(--ink-dim);
+  text-align:center;
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;
+}
+.genre-btn.on .g-name{color:var(--ink)}
+.genre-btn:hover{transform:translateY(-2px);border-color:var(--theme)}
+.genre-btn.on{
+  border-color:var(--theme);background:var(--theme-soft);
+  box-shadow:inset 0 0 0 1px var(--theme),0 0 14px -3px var(--theme);
+}
+.genre-active{
+  font-family:var(--font-head);font-weight:700;color:var(--ink);
+  font-size:clamp(1.15rem,2.8vw,1.4rem);
+  text-decoration:underline;text-decoration-color:var(--theme);text-underline-offset:.35em;
+  margin:0 0 1.4rem;
+}
+
+/* ティッカー */
+.ticker{position:relative;z-index:2;overflow:hidden;border-block:1px solid var(--theme-line);padding:.6rem 0;background:rgba(15,23,36,.6)}
+.ticker-track{display:flex;width:max-content;animation:marquee 40s linear infinite}
+.ticker:hover .ticker-track{animation-play-state:paused}
+.ticker span{font-family:var(--font-mono);font-size:var(--fs-meta);letter-spacing:.12em;color:var(--ink-dim);padding:0 1.2rem;white-space:nowrap}
+.ticker span.dot{color:var(--theme)}
+@keyframes marquee{to{transform:translateX(-50%)}}
+
+/* ---------------------------------------------------------
+   フッター「スターライトダイブ」（index-b.htmlのhome-b.cssから移植）
+   ---------------------------------------------------------
+   依頼：フッターをindex-b.htmlと同じにする。クラス名・構成ともそのまま
+   移した（home-b.cssにあった「content.cssのsite-footerは変えない」という
+   前提コメントは、この移植によりもう当てはまらない）。
+   --------------------------------------------------------- */
+.site-footer{
+  display:block;position:relative;isolation:isolate;overflow:hidden;
+  border-top:0;margin-top:3rem;padding:9rem 0 3.6rem;z-index:2;
+  background:
+    radial-gradient(ellipse 820px 380px at 12% -18%, color-mix(in srgb, var(--theme) 32%, transparent), transparent 62%),
+    radial-gradient(ellipse 640px 320px at 90% -12%, color-mix(in srgb, var(--hud-cyan) 20%, transparent), transparent 58%),
+    linear-gradient(180deg,#070a13 0%,#04060d 55%,#020308 100%);
+}
+/* 上端の発光ライン。本文エリアとの境目を作る。 */
+.site-footer::before{
+  content:"";position:absolute;left:0;right:0;top:0;height:2px;z-index:1;
+  background:linear-gradient(90deg,var(--hud-amber),var(--hud-cyan),var(--theme));
+  opacity:.85;
+}
+/* 星屑。位置はランダム風に手打ちした固定値でアニメーションはしない。 */
+.site-footer::after{
+  content:"";position:absolute;inset:0;pointer-events:none;z-index:0;
+  opacity:.5;mix-blend-mode:screen;
+  background-image:
+    radial-gradient(1px 1px at 8% 22%,#fff,transparent 60%),
+    radial-gradient(1px 1px at 22% 68%,#fff,transparent 60%),
+    radial-gradient(1.5px 1.5px at 38% 12%,#fff,transparent 60%),
+    radial-gradient(1px 1px at 52% 78%,#fff,transparent 60%),
+    radial-gradient(1.5px 1.5px at 66% 32%,#fff,transparent 60%),
+    radial-gradient(1px 1px at 76% 58%,#fff,transparent 60%),
+    radial-gradient(1px 1px at 88% 18%,#fff,transparent 60%),
+    radial-gradient(1.5px 1.5px at 96% 72%,#fff,transparent 60%),
+    radial-gradient(1px 1px at 4% 86%,#fff,transparent 60%),
+    radial-gradient(1px 1px at 32% 44%,#fff,transparent 60%),
+    radial-gradient(1px 1px at 60% 6%,#fff,transparent 60%),
+    radial-gradient(1px 1px at 82% 92%,#fff,transparent 60%);
+}
+.site-footer > .container{position:relative;z-index:2}
+
+/* フッダー.png のイメージ（依頼）：3カラム横並びをやめ、ロゴ→ナビの帯→
+   規約系リンク→SNSアイコンの縦積み、かつ全体を中央揃えにした。 */
+.footer-grid{display:flex;flex-direction:column;align-items:center;text-align:center;gap:1.8rem;margin-bottom:3.2rem}
+.footer-brand{max-width:420px;display:flex;flex-direction:column;align-items:center}
+.footer-brand .mono{color:var(--ink-dim)}
+.footer-logo-link{display:inline-block}
+.footer-logo{height:auto;width:clamp(220px,24vw,340px);display:block;margin:0 auto}
+
+/* ヘッダーのナビ（01〜04・アイコン＋EN/JP2段）を、枠付きの帯にして
+   フッダーにも再掲する。.navそのものは再利用しない（スマホ幅で
+   position:fixedの全画面パネルに化けるCSSが付いているため、フッダーで
+   使うと壊れる）。画像と同じく、幅いっぱいではなく中央に収める。 */
+.footer-navbox{
+  display:flex;flex-wrap:wrap;max-width:52rem;margin:0 auto;
+  border:1px solid var(--theme-line);background:rgba(255,255,255,.02);
+}
+.footer-navbox a{
+  --nc:var(--theme);
+  display:flex;align-items:center;gap:.8rem;flex:1 1 190px;
+  padding:.9rem 1.1rem;color:var(--ink-dim);text-decoration:none;text-align:left;
+  border-right:1px solid var(--line);
+  transition:background .2s var(--ease-out),color .2s var(--ease-out);
+}
+.footer-navbox a:last-child{border-right:0}
+.footer-navbox a:hover,.footer-navbox a:focus-visible{background:color-mix(in srgb, var(--nc) 16%, transparent);color:var(--ink)}
+.footer-navbox a:focus-visible{outline:2px solid var(--hud-cyan);outline-offset:-2px}
+.footer-navbox .fi{width:20px;height:20px;color:var(--nc);flex:none;transition:color .2s var(--ease-out)}
+.footer-navbox .en{display:block;font-family:var(--font-mono);font-size:var(--fs-micro);letter-spacing:.12em;color:var(--nc)}
+.footer-navbox .jp{display:block;font-weight:700;color:var(--ink);margin-top:.1rem}
+@media (max-width:700px){
+  .footer-navbox a{flex:1 1 45%;border-bottom:1px solid var(--line)}
+  /* 3つを1行に収めるには「アイコン＋2段ラベル」の横並びでは幅が足りない。
+     スマホ幅だけアイコンを上に載せた縦積み・中央寄せにし、文字も1段小さくする。 */
+  .footer-navbox a[data-view]{flex-direction:column;align-items:center;gap:.3rem;padding:.8rem .35rem;text-align:center}
+  .footer-navbox a[data-view] .en{font-size:.58rem;letter-spacing:.04em}
+  .footer-navbox a[data-view] .jp{font-size:.78rem;margin-top:0}
+}
+
+/* 帯の中の学校公式サイトへの外部リンク（04 / SCHOOL）も、ヘッダーnavと
+   同じ理由で白い楕円をやめ（依頼で撤回）、他のセルと同じ地の色に揃えた。
+   ただしこれだけ帯内の他リンクと違い別サイトへ飛ぶので、楕円の輪郭線
+   （赤＝--nc）だけは残す（依頼）。余白は margin と padding の合計を
+   他のセルの padding(.9rem) に揃えてあるので、縁取りを入れても帯の高さは
+   変わらない。
+   1段目にホーム・ゲーム一覧・ドキュメンタリーの3つ、2段目にこのリンクを
+   幅いっぱいで置く（依頼）。data-view 側は flex-basis を 0 にしてあるので
+   必ず同じ行に3つ並び、こちらは flex-basis が帯の全幅なので必ず次の行に
+   落ちて幅いっぱいになる。 */
+.footer-navbox a[data-view]{flex:1 1 0;min-width:0}
+.footer-navbox a[target="_blank"]{
+  flex:1 1 100%;margin:.4rem;padding:.5rem 1.1rem;border-radius:999px;
+  border:1.5px solid var(--nc);
+  background:transparent;color:var(--ink-dim);
+  transition:background-color .2s var(--ease-out),color .2s var(--ease-out),
+             border-color .2s var(--ease-out),transform .12s var(--ease-out);
+}
+.footer-navbox a[target="_blank"] .fi,
+.footer-navbox a[target="_blank"] .en{color:var(--nc)}
+.footer-navbox a[target="_blank"] .jp{color:var(--ink)}
+.footer-navbox a[target="_blank"] .en{opacity:.75}
+.footer-navbox a[target="_blank"]:hover,
+.footer-navbox a[target="_blank"]:focus-visible{
+  background:color-mix(in srgb, var(--nc) 16%, transparent);color:#fff;
+  border-color:var(--nc);
+}
+.footer-navbox a[target="_blank"]:hover .fi,
+.footer-navbox a[target="_blank"]:hover .en,
+.footer-navbox a[target="_blank"]:hover .jp{color:currentColor}
+.footer-navbox a[target="_blank"]:active{transform:scale(.94)}
+.footer-navbox a[target="_blank"]:focus-visible{outline-offset:2px}
+@media (max-width:700px){
+  /* 幅が狭いと文言が2行に折り返してセルが縦に伸び、999px の角丸だと
+     楕円そのものになってしまう。ここだけ角丸を浅くして角丸長方形にする。 */
+  .footer-navbox a[target="_blank"]{border-bottom:0;border-radius:1.6rem}
+}
+@media (prefers-reduced-motion:reduce){.footer-navbox a[target="_blank"]{transition:none}}
+
+/* 規約系ページは未整備のため、SNSのLINEと同じ考え方で非活性表示にする
+   （フッダー.png にはリンクとしてあったが、飛び先が無いものは作らない）。
+   画像同様、枠付きの帯にして中央に置く。 */
+.footer-legal{
+  display:flex;flex-wrap:wrap;justify-content:center;gap:.4rem 1.6rem;
+  border:1px solid var(--line);background:rgba(255,255,255,.02);
+  padding:.7rem 1.4rem;margin:0;
+  font-family:var(--font-mono);font-size:var(--fs-meta);letter-spacing:.06em;
+  color:var(--ink-dim);opacity:.6;
+}
+
+/* SNSは1個ずつ独立した箱ではなく、画像通り1枚のパネルの中に並べる */
+.footer-sns{
+  display:flex;gap:.4rem;align-items:center;justify-content:center;
+  border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.02);
+  padding:.5rem .7rem;
+}
+.sns-btn{
+  display:flex;align-items:center;justify-content:center;
+  width:2.4rem;height:2.4rem;font-size:1.1rem;color:var(--ink-dim);
+  border-radius:6px;
+}
+.sns-btn .fi{width:1em;height:1em}
+/* SNSアカウント未確定の間は非活性表示（index.html側で <span role="img"> にしてある）。
+   確定して <a> に差し替わったら下のホバー演出がそのまま効く。 */
+.sns-btn[role="img"]{opacity:.45}
+a.sns-btn{transition:color .2s var(--ease-out),transform .2s var(--ease-out),filter .2s var(--ease-out),background .2s var(--ease-out)}
+a.sns-btn:hover,a.sns-btn:focus-visible{transform:translateY(-3px) scale(1.08);background:rgba(255,255,255,.06)}
+a.sns-btn:focus-visible{outline:2px solid var(--hud-cyan);outline-offset:3px}
+a.sns-btn.sns-instagram:hover{color:#d6249f;filter:drop-shadow(0 4px 10px rgba(214,36,159,.5))}
+a.sns-btn.sns-line:hover{color:#06c755;filter:drop-shadow(0 4px 10px rgba(6,199,85,.5))}
+a.sns-btn.sns-tiktok:hover{color:#fff;filter:drop-shadow(0 4px 10px rgba(255,255,255,.35))}
+a.sns-btn.sns-youtube:hover{color:#ff0000;filter:drop-shadow(0 4px 10px rgba(255,0,0,.5))}
+a.sns-btn.sns-x:hover{color:#fff;filter:drop-shadow(0 4px 10px rgba(255,255,255,.35))}
+
+.footer-bottom{border-top:1px solid var(--line);padding-top:2.4rem;color:var(--ink-dim);font-size:var(--fs-meta);text-align:center}
+
+@media (max-width:700px){
+  .footer-grid{gap:1.6rem}
+}
+
+
+
+/* =========================================================
+   作品詳細ページ / 作品フィルタ（ブロック12 / コンテンツ層で追加）
+   ========================================================= */
+.game-detail{display:grid;grid-template-columns:minmax(0,340px) 1fr;gap:1.8rem;margin-top:1.4rem}
+.gd-thumb{position:relative;aspect-ratio:16/10;border:1px solid var(--theme-line);background:rgba(255,255,255,.03);display:flex;align-items:center;justify-content:center;overflow:hidden}
+.gd-thumb .img{font-size:5rem;line-height:1}
+.gd-thumb .badge{position:absolute;top:.6rem;left:.6rem}
+.gd-title{margin:.5rem 0 .9rem;font-size:1.9rem;line-height:1.25}
+.gd-genres{display:flex;flex-wrap:wrap;gap:.4rem;margin-bottom:1.1rem}
+.g-chip{border:1px solid var(--line);padding:.26rem .66rem;font-size:var(--fs-label);letter-spacing:.06em;opacity:.9}
+.gd-desc{line-height:1.95;opacity:.9;margin-bottom:1.5rem;white-space:pre-wrap}
+.gd-actions{display:flex;flex-wrap:wrap;gap:.6rem}
+[data-game-back]{margin-bottom:1rem}
+/* 依頼（img/ゲーム一覧詳細2.png のイメージ）：STEAM／NOTE導線の専用
+   ボタン。黒地に太字白文字を2行で積む。STEAMは依頼でNOTEの隣（チーム
+   紹介側の .gd-actions）に配置。steamUrlが無ければteamDetailHTML側で
+   丸ごと出さない（＝完成度次第で非表示にできる）。 */
+.gd-steam-btn{
+  display:inline-flex;flex-direction:column;align-items:flex-start;justify-content:center;
+  gap:.05em;padding:.9rem 1.7rem;
+  background:#0b0e14;color:#fff;border:1px solid var(--line-2);
+  font-family:var(--font-head);font-weight:700;font-size:1.15rem;line-height:1.3;
+  transition:border-color .2s,transform .2s;
+}
+.gd-steam-btn:hover{border-color:var(--theme);transform:translateY(-2px)}
+/* チーム紹介（img/ゲーム一覧詳細2.png のイメージに全面差し替え、依頼）。
+   左＝チーム情報（見出しボックス＋事実列＋NOTE/STEAMボタン）、右＝写真、の
+   2カラム。右の写真はホーム画面で使い回している img/student.jpg（依頼：
+   「チーム写真ホーム画面の写真使っていいよ」）。STEAMボタンは依頼で
+   NOTEボタンの隣に配置し、.gd-actions で横並びにしている。 */
+/* 作品詳細の「ゲーム概要（長文）」「見どころ」。見出しの箱はチーム紹介と
+   共用（.team-title-box）。概要はCSVのセル内改行を段落として活かすため
+   pre-wrap、見どころは1項目=1行のリストにして拾い読みできるようにする。 */
+.gd-section{margin-top:2.8rem}
+.gd-overview{max-width:62rem;line-height:1.95}
+.gd-overview p{margin:0 0 1.1rem}
+.gd-overview p:last-child{margin-bottom:0}
+.gd-highlights{list-style:none;margin:0;padding:0;display:grid;gap:.7rem;max-width:62rem}
+.gd-highlights li{
+  position:relative;padding:.75rem 1.1rem .75rem 2.5rem;line-height:1.8;
+  border:1px solid var(--line);background:rgba(255,255,255,.02);
+}
+.gd-highlights li::before{
+  content:'';position:absolute;left:1.1rem;top:1.35em;
+  width:.5rem;height:.5rem;background:var(--theme);
+}
+.team-panel{
+  display:grid;grid-template-columns:1fr minmax(0,340px);gap:1.8rem;align-items:start;
+  margin-top:4rem;padding:2rem 0;
+  border-top:1px solid var(--line);border-bottom:1px solid var(--line);
+}
+.team-title-box{
+  display:inline-block;background:#0c1119;border:1px solid var(--line-2);
+  padding:.9rem 1.4rem;margin-bottom:1.3rem;
+}
+.team-title-box .eyebrow{
+  display:block;font-family:var(--font-mono);font-size:.7rem;
+  letter-spacing:.16em;color:var(--theme);margin-bottom:.3rem;
+}
+.team-title-box h2{margin:0;font-size:clamp(1.3rem,3vw,1.7rem)}
+.team-fact{margin:0 0 .6rem;font-weight:700;color:var(--ink)}
+/* メンバー一覧。役職（CSVで「名前:役職」と書いた場合）は行の右端に寄せて、
+   名前の列と役職の列が縦に揃って読めるようにしている。役職が無ければ
+   名前だけの行になる（混在しても崩れない）。 */
+.member-list{list-style:none;margin:0 0 1.2rem;padding:0;max-width:34rem}
+.member-list li{
+  display:flex;flex-wrap:wrap;align-items:baseline;gap:.1rem 1rem;
+  padding:.4rem .1rem;border-bottom:1px solid var(--line);
+}
+.member-list li:first-child{border-top:1px solid var(--line)}
+.member-list .m-name{font-weight:700;color:var(--ink)}
+.member-list .m-role{
+  margin-left:auto;flex:none;
+  font-family:var(--font-mono);font-size:.75rem;letter-spacing:.1em;
+  color:var(--theme);opacity:.9;
+}
+/* 依頼で写真枠（.team-media）を廃止し、チーム紹介文の枠に置き換えた。
+   teamIntroが無いチームは枠ごと出ないので、.team-panel--solo で1カラムにする。 */
+.team-intro{
+  border:1px solid var(--theme-line);background:rgba(255,255,255,.03);
+  padding:1.2rem 1.3rem;
+}
+.team-intro p{margin:0;font-size:.95rem;line-height:1.95;white-space:pre-wrap}
+.team-panel--solo{grid-template-columns:1fr}
+@media(max-width:720px){
+  .game-detail{grid-template-columns:1fr}
+  .gd-title{font-size:1.6rem}
+  .team-panel{grid-template-columns:1fr}
+}
+
+/* 作品フィルタ（ジャンル/学年） */
+.game-filter{margin:0 0 1.6rem}
+.f-row{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem;margin-bottom:.5rem}
+.f-label{font-size:var(--fs-meta);letter-spacing:.14em;opacity:.7;margin-right:.3rem;min-width:3.6em}
+.f-chip{cursor:pointer;border:1px solid var(--line);background:transparent;color:inherit;padding:.32rem .76rem;font-size:var(--fs-label);letter-spacing:.04em;transition:border-color .15s,background .15s,color .15s}
+.f-chip:hover{border-color:var(--theme)}
+.f-chip.on{background:var(--theme);border-color:var(--theme);color:#04070b}
+.f-count{font-size:var(--fs-meta);opacity:.7;margin-top:.4rem}
+
+/* =========================================================
+   背景3Dと重なる文字の視認性強化（ブロック12 / コンテンツ層）
+   ロボットのインパクトは残したまま、細字テキストに輪郭影を足して
+   明るい機体の上でも読めるようにする。
+   ========================================================= */
+/* ヒーロー(ホーム)・下層見出しの細字テキストに輪郭影 */
+.view .eyebrow, .view .meta, .view .lead,
+.page-head .eyebrow, .page-head .meta, .page-head .lead,
+.page-head .page-title{
+  text-shadow:0 1px 3px rgba(4,7,13,.95), 0 0 12px rgba(4,7,13,.72);
+}
+/* 記号メタ([SYS: ONLINE]等)は薄めをやめて可読側に寄せる */
+.view .hero-top .meta, .page-head .meta{ opacity:1 }
+/* リード文は dim→やや明るめ＋影で背景から浮かせる */
+.view .lead, .page-head .lead{ color:var(--ink); opacity:.94 }
+
+/* 下層ページ(ゲーム一覧/ドキュメンタリー/Steam/国際理工)では背景3Dを
+   うっすら落として、コンテンツを主役にする。
+   ホーム(subpageでない)はフル表示、搭乗中(cockpit)・搭乗演出中(boarding)は全開のまま。 */
+#bg3d{ transition:opacity .6s var(--ease-io) }
+body.subpage:not(.cockpit):not(.boarding) #bg3d{ opacity:.18 }

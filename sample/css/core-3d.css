@@ -1,0 +1,782 @@
+/* =========================================================
+   8. 背景キャンバス
+   ========================================================= */
+/* pointer-events:none は元から必須ではなかったが（main.jsのクリック判定は
+   window委譲＋e.target.closest('a, button, .nav, #stick-zone')の除外方式で、
+   canvas自体をターゲットにする処理は無い）、下の「コックピット中は実サイト
+   本文(.view)より手前へ」でz-indexを上げる都合上、素通りさせないと必須になった
+   （無指定＝pointer-events:autoのままだと、#browse内のリンクや本文の上を
+   canvasが覆い、クリックがすべてcanvasに奪われてリンクが押せなくなる）。 */
+#bg3d,#bg2d{position:fixed;inset:0;z-index:0;width:100%;height:100%;display:block;pointer-events:none}
+#bg2d{display:none}
+body.no3d #bg2d{display:block}
+#bg3d{opacity:0;transition:opacity 1.2s var(--ease-io)}
+#bg3d.on{opacity:1}
+/* 2026-09-11: コックピット中（搭乗を終えて実際に操縦している間）も
+   #bg3d自体は表示したままにする（依頼：「以前のように腕を表示させて」）。
+   倉庫の壁・床・グリッドだけは邪魔になるので消すが、それはscene.jsの
+   enterCockpit()側でhangar/gridをvisible=falseにする方式に変更した
+   （このファイルでcanvasごと隠すと、カメラに追従する自機の腕や
+   レーザー演出まで道連れで消えてしまうため）。ドローンも同様に
+   scene.js側で個別に無効化済み。
+   2026-09-11追加: さらに「腕が実サイト（#browse、.viewはz-index:2）で
+   隠れる」への対応として、コックピット中だけ#bg3dを実サイト本文より
+   前へ出す。腕・レーザーは常に手前に見せたい一方、倉庫などの背景は
+   scene.js側で既に消してあるので、手前に来ても違和感のある物は
+   描かれない。pointer-events:noneなので、ページのリンク・スクロール・
+   閉じるボタンの操作は今まで通りcanvasの下を素通りして届く。
+   2026-09-11訂正: 一度は#panel（コード上の既定値は72）より上と誤認して
+   z-index:73にしていたが、#panelには常時 .holo が付いており実際の
+   z-indexは8100（下の「ページ本体」節）。73では届いておらず、その割に
+   .site-header（content.css、60）とコックピットHUD枠#cockpit（70）
+   より上に出てしまっていた。搭乗後にサイトを撃破すると、ヘッダーや
+   SCORE/EJECTなどのHUDごと#bg3dの裏に回り込み、真っ黒に見える不具合の
+   原因だったため、実サイト本文（.view＝z-index:2）より少し上・
+   ヘッダー/HUD（60・70）より十分下の値に下げる。
+   2026-09-11追加: 条件を body.cockpit だけでなく .cockpit3d（scene.jsの
+   enterCockpit()が付ける＝3D側も確かにコックピットへ入った印）との複合に
+   する。body.cockpit はUI側の実時間タイマーで付くため、3Dが搭乗カットの
+   途中（＝倉庫の壁・床が見えたまま）でもcanvasが手前に来てしまい、
+   実サイトを覆って真っ黒に見える不具合の直接の原因になっていた。
+   万一ずれても「腕が本文の裏に隠れる」程度で済み、ページは必ず読める。 */
+body.cockpit.cockpit3d #bg3d{z-index:3}
+
+/* =========================================================
+   9. コックピット筐体
+   ========================================================= */
+#cockpit{position:fixed;inset:0;z-index:70;pointer-events:none;opacity:0;transition:opacity .8s var(--ease-io)}
+body.cockpit #cockpit,body.boarding #cockpit{opacity:1}
+#cockpit .glass{position:absolute;inset:0;box-shadow:inset 0 0 220px 30px rgba(0,0,0,.82),inset 0 0 80px var(--theme-soft)}
+#cockpit .lines{position:absolute;inset:0;background:repeating-linear-gradient(to bottom,rgba(0,255,204,.055) 0 1px,transparent 1px 4px)}
+#cockpit .sweep{position:absolute;left:0;right:0;height:22vh;background:linear-gradient(to bottom,transparent,rgba(0,255,204,.10),transparent);opacity:.5;animation:sweep 5.5s var(--ease-io) infinite}
+@keyframes sweep{0%{top:-25vh}100%{top:105vh}}
+/* 走査ラインの流れも全画面の再描画になるので、タッチ端末では止める */
+@media (pointer:coarse){ #cockpit .sweep{display:none} }
+#cockpit .bar{position:absolute;left:0;right:0;background:linear-gradient(#0d1420,#070a11)}
+#cockpit .bar.top{top:0;height:var(--frame-t);border-bottom:1px solid var(--hud-cyan);clip-path:polygon(0 0,100% 0,100% 100%,92% 60%,8% 60%,0 100%)}
+#cockpit .bar.bottom{bottom:0;height:var(--frame-b);border-top:1px solid var(--hud-cyan);clip-path:polygon(0 100%,100% 100%,100% 0,90% 50%,10% 50%,0 0)}
+#cockpit .pillar{position:absolute;top:0;bottom:0;width:var(--frame-x);background:linear-gradient(to right,#080d15 0%,rgba(8,13,21,.9) 55%,rgba(8,13,21,0) 100%);border-right:1px solid var(--line)}
+#cockpit .pillar::after{content:"";position:absolute;top:12%;bottom:12%;right:18%;width:2px;background:var(--hud-cyan);opacity:.3}
+#cockpit .pillar.r{right:0;transform:scaleX(-1)}
+/* 搭乗後のHUDオーバーレイ（試験実装）
+   ---------------------------------------------------------
+   「3Dのゲート部屋」をやめ、実サイト(#browse／.site-header)をそのまま
+   見せてその上にHUDを重ねる方式にしたため、視界を覆う重い筐体演出
+   （暗いガラスのビネット・走査線・上下のバー・左右のピラー）は邪魔に
+   なる。ここで消し、HUD文字（.hud）・クロスヘア・EJECTだけ残す。
+   実サイトの当たり判定は main.js の strikeSite() 参照。 */
+#cockpit .glass,
+#cockpit .lines,
+#cockpit .sweep,
+#cockpit .bar,
+#cockpit .pillar{display:none}
+.hud{position:absolute;font-family:var(--font-mono);font-size:.68rem;letter-spacing:.14em;color:var(--hud-cyan);text-shadow:0 0 10px rgba(0,255,204,.5);text-transform:uppercase}
+/* top は .site-header（常時表示、content.css）の実測高さ(--header-h、main.js計測)
+   の下に付ける。ヘッダーと同じ左上/右上に重なって文字が潰れていた不具合の対策。 */
+.hud.tl{top:calc(var(--header-h,64px) + 1vh);left:calc(var(--frame-x) + 1.4vw)}
+.hud.tr{top:calc(var(--header-h,64px) + 1vh);right:calc(var(--frame-x) + 1.4vw);text-align:right}
+.hud.bl{bottom:2.4vh;left:calc(var(--frame-x) + 1.4vw)}
+.hud.br{bottom:2.4vh;right:calc(var(--frame-x) + 1.4vw);text-align:right}
+.hud b{color:#fff;font-weight:400}
+.hud .amber{color:var(--hud-amber)}
+#radar{display:block;margin-bottom:.4rem;opacity:.92}
+/* 降りる＝コックピットを出る唯一の操作なので、他の機体操作より一段強い
+   角丸パネル型。日本語を主・EJECTを従の二段組みにして意味を先に読ませる。
+   子要素の大きさは em で持たせてあるので、responsive.css がこの font-size を
+   縮めれば二段まとめて縮む。
+   下端の帯を独り占めできるようになったので、横長の一本バーにして中央に置く。
+   幅は枠(--frame-x)の内側いっぱいまで、ただし広い画面で間延びしないよう上限つき。
+   高さは min-height で確保する（中身は二段のままなので padding だけでは伸びない）。
+   見た目（枠線・角丸・配色・文字）は変えていない。触れる面積だけを広げている。 */
+#eject-btn{
+  /* pointer-events は搭乗中のみ auto にする（#hud-menu 等と同じ理由。
+     #cockpit は搭乗前も opacity:0 のままDOMに残るため、ここを常時 auto に
+     しておくと、ブラウズ中の見えない #eject-btn がフッターやティッカーの
+     タップを横取りする。origin/develop 側の修正を踏襲している）。 */
+  position:absolute;left:50%;bottom:2.2vh;transform:translateX(-50%);pointer-events:none;
+  display:grid;justify-items:center;align-content:center;gap:.1em;line-height:1.2;cursor:pointer;
+  width:min(360px,calc(100% - var(--frame-x) * 2 - 2rem));min-height:62px;
+  padding:.55rem 1.4rem;border:2px solid var(--hud-amber);border-radius:12px;
+  font-family:var(--font-mono);font-size:.68rem;color:var(--hud-amber);
+  background:linear-gradient(180deg,rgba(48,33,4,.92),rgba(21,15,4,.92));
+  box-shadow:0 0 18px -4px rgba(255,183,0,.4),inset 0 0 22px -12px var(--hud-amber);
+  transition:.3s var(--ease-out);
+}
+#eject-btn .ja{
+  font-family:var(--font-body);font-weight:700;font-size:1.35em;letter-spacing:.1em;
+  color:#ffd980;text-shadow:0 0 10px rgba(255,183,0,.5);
+}
+#eject-btn .en{font-size:.92em;letter-spacing:.28em;text-transform:uppercase;opacity:.85}
+#eject-btn:hover{
+  border-color:#ffd980;
+  background:linear-gradient(180deg,rgba(88,60,6,.95),rgba(44,30,5,.95));
+  box-shadow:0 0 26px -2px rgba(255,183,0,.55),inset 0 0 26px -10px var(--hud-amber);
+}
+/* #eject-btn は搭乗中のみ当たり判定を持たせる（上の定義で pointer-events:none に
+   したぶんを、ここで body.cockpit のときだけ auto に戻す）。
+   旧 #hud-menu / #content-btn / #ui-btn はナビ入口の統合（情報設計.md §5）で
+   HTML側から削除済みのため、対応するCSSもここでは持たない。 */
+body.cockpit #eject-btn{pointer-events:auto}
+/* ---------------------------------------------------------
+   視点ドラッグ面（廃止）
+   ---------------------------------------------------------
+   以前はここに全画面の透明な面を敷き、指でなぞると視点操作＋射撃が
+   できるようにしていた。だがtouch-action:noneで塞いでいたぶん、
+   ページを読もうとした普通の指スワイプまで丸ごと無効化してしまい
+   （スクロールできない不具合の原因）、依頼により撤去した。
+   スマホでの射撃は#stick-zoneで狙い(KRC.aim)を動かし#fire-btnで撃つ
+   操作にのみ集約している（main.jsのfireOnce()参照）ので、
+   #look-layer自体はJS側のelementAtBypassingOverlay()から参照される
+   （自分自身が当たり判定に紛れ込まないよう一時的にpointer-eventsを
+   外すため）だけの非表示要素として残す。 */
+#look-layer{display:none}
+
+/* 操作説明は入力装置で入れ替える（カーソルの無い端末に「カーソルで視線」と
+   書いてあると、そもそも何をすればいいのか分からなくなる） */
+.hud .help-pointer,.hud .help-touch{opacity:.65}
+.help-touch{display:none}
+body.touch .help-pointer{display:none}
+body.touch .help-touch{display:inline}
+/* キーボードのない端末に [C] [ESC] と書いてあっても押しようがない */
+body.touch .key{display:none}
+
+/* ---------------------------------------------------------
+   スティック（左） / 射撃ボタン（右）
+   ---------------------------------------------------------
+   スティック域は以前 left:0;top:0;bottom:0;width:40% と画面左半分を
+   縦いっぱいに覆っていた。DOM順で他のボタンより後ろにあるため、重なった部分の
+   タップをこちらが全部吸ってしまっていた。親指の届く下側だけに絞る。
+   --------------------------------------------------------- */
+#stick-zone{display:none}
+body.touch.cockpit #stick-zone{
+  display:block;position:absolute;left:0;bottom:0;width:46%;height:52%;
+  pointer-events:auto;touch-action:none;
+}
+/* 触れる前から常時表示（定位置＝#stick-zone内の左下寄り）。以前は指を
+   置くまでopacity:0の透明なままで、掴む場所を示す点線の丸(::after)しか
+   見えていなかった＝「スティックが表示されていない」ように見える原因
+   だったため、待機中も薄く実体を出しておく。掴むと不透明になる。
+   left は #stick-zone の幅に対する％なので、横幅の狭い端末では16%が
+   円の半径(52px)より小さくなり、円が画面外へはみ出していた。max()で
+   「％だが最低70px」に底上げし、どの端末でも円が #stick-zone 内に
+   収まるようにする。 */
+#stick-base{
+  position:absolute;left:max(16%,70px);bottom:22%;width:104px;height:104px;margin:0 0 -52px -52px;border-radius:50%;
+  border:1px solid var(--hud-cyan);background:rgba(6,9,16,.55);opacity:.6;transition:opacity .15s;
+}
+#stick-base.on{opacity:1}
+#stick-knob{
+  position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;
+  background:var(--hud-cyan);opacity:.85;box-shadow:0 0 14px var(--hud-cyan);
+}
+/* ページを読んでいる間はスティックを止める。#panel より奥にあるので実害は
+   ないが、touch-action:none の面が残っているとスクロールの邪魔になりうる。 */
+body.panel-open #stick-zone{pointer-events:none;opacity:.25}
+/* 射撃ボタンは #cockpit の外＝開いたページ(z-index:8100)より前に置く。
+   ページを読んでいる間も撃てる仕様なので、下に潜ってはいけない。 */
+#fire-btn{display:none}
+body.touch.cockpit #fire-btn{
+  display:grid;place-items:center;position:fixed;z-index:8250;
+  right:calc(var(--frame-x) + 2.5vw);bottom:calc(var(--frame-b) + 3vh);
+  width:96px;height:96px;border-radius:50%;pointer-events:auto;touch-action:none;
+  color:var(--hud-amber);border:2px solid var(--hud-amber);
+  background:radial-gradient(circle,rgba(255,183,0,.2),rgba(6,9,16,.75) 68%);
+  box-shadow:0 0 20px -4px var(--hud-amber);
+  font-family:var(--font-mono);font-size:.78rem;letter-spacing:.18em;
+  transition:transform .08s var(--ease-out),opacity .3s,width .3s,height .3s;
+  -webkit-tap-highlight-color:transparent;user-select:none;
+}
+#fire-btn .ring{position:absolute;inset:9px;border:1px solid var(--hud-amber);border-radius:50%;opacity:.45}
+#fire-btn .lbl{position:relative;z-index:1}
+#fire-btn.on{background:var(--hud-amber);color:#04060c;box-shadow:0 0 28px var(--hud-amber);transform:scale(.93)}
+/* ページを読んでいる間は縮めて減光する。ページの面も別のゲートも撃てる仕様なので、
+   消してしまうと操作が断絶する。押している間だけ元の濃さに戻す。 */
+body.panel-open #fire-btn{width:64px;height:64px;opacity:.45;font-size:.62rem}
+body.panel-open #fire-btn.on{opacity:1}
+/* 搭乗直後、最初の1発を撃つまでの間だけ点滅させて「ここを押す」を伝える
+   （main.js の showBoardHint()/clearBoardHint()）。撃てば即座に消える
+   （body.panel-open で縮んでいる間も、押す場所自体は変わらないのでそのまま
+   点滅を続けてよい）。 */
+#fire-btn.hint{animation:fireBtnHint 1s ease-in-out infinite}
+@keyframes fireBtnHint{
+  0%,100%{box-shadow:0 0 20px -4px var(--hud-amber)}
+  50%{box-shadow:0 0 34px 8px var(--hud-amber);transform:scale(1.08)}
+}
+body.panel-open #fire-btn.hint{animation-name:fireBtnHintSmall}
+@keyframes fireBtnHintSmall{
+  0%,100%{box-shadow:0 0 14px -2px var(--hud-amber)}
+  50%{box-shadow:0 0 24px 5px var(--hud-amber);transform:scale(1.1)}
+}
+@media (prefers-reduced-motion:reduce){#fire-btn.hint{animation:none}}
+
+/* 搭乗直後だけ出す「クリックして攻撃／FIREボタンをタップ」の案内文
+   （main.jsのshowBoardHint()が文言を出し分けてONにする）。PCはカーソル
+   照準の初期位置（画面中央、KRC.pointerの初期値）の少し下、タッチは
+   FIREボタンのすぐ上に出す。初弾を撃つと消える。 */
+#board-hint{
+  position:fixed;left:50%;top:50%;transform:translate(-50%,64px);
+  z-index:86;pointer-events:none;text-align:center;white-space:nowrap;
+  font-family:var(--font-mono);font-size:.82rem;letter-spacing:.16em;
+  color:var(--hud-amber);text-shadow:0 0 12px rgba(255,183,0,.7);
+  text-transform:uppercase;opacity:0;transition:opacity .3s;
+}
+body.touch #board-hint{
+  left:auto;top:auto;transform:none;text-align:right;
+  right:calc(var(--frame-x) + 2.5vw);bottom:calc(var(--frame-b) + 3vh + 108px);
+}
+#board-hint.on{opacity:1;animation:boardHintBlink 1s steps(2,end) infinite}
+@keyframes boardHintBlink{50%{opacity:.35}}
+@media (prefers-reduced-motion:reduce){#board-hint.on{animation:none;opacity:1}}
+
+/* ---------------------------------------------------------
+   照準（スマホ）
+   ---------------------------------------------------------
+   カーソルが無い端末では「いまどこを狙っているか」を示すものが要る。
+   2026-09-10変更: 以前は画面中央に固定していたが、依頼によりスティックで
+   画面内を自由に動かせるようにした（main.js の updateTouchAim() 参照）。
+   位置はleft:0;top:0を基準にJS側がtransform:translateで動かす方式に
+   変更（#cur-dot/#cur-ringと同じ方式。left:50%のままだと動かした分が
+   二重に足されてしまうため）。 */
+#reticle{display:none}
+body.touch.cockpit #reticle{
+  display:block;position:fixed;z-index:8250;left:0;top:0;
+  width:48px;height:48px;margin:-24px 0 0 -24px;
+  pointer-events:none;color:var(--hud-cyan);
+  transition:color .2s;
+}
+#reticle svg{width:100%;height:100%;overflow:visible}
+#reticle .rr{stroke:currentColor;stroke-width:1;opacity:.45}
+/* 外側の回転する破線リング（依頼：ロボットカーソル.png のイメージ）。
+   #cur-ring（PC版カーソル照準）と同じ.spin＋@keyframes spin（ui-fx.css）を
+   使い回して見た目を揃えている。 */
+#reticle .rr2{stroke:currentColor;stroke-width:1;opacity:.5}
+#reticle .spin{transform-origin:50% 50%;animation:spin 8s linear infinite}
+#reticle .tick{stroke:currentColor;stroke-width:1.5;opacity:.9;filter:drop-shadow(0 0 4px currentColor)}
+#reticle .cd{fill:currentColor}
+/* ゲート／ドローンを捉えている間は色が変わる（3D側の onAimHover が body.aiming を付ける）。
+   2026-09-10変更: transformはJS(main.jsのupdateTouchAim)が毎フレーム
+   位置移動に使うため、拡大はwidth/height/marginで表現する（#cur-ringの
+   拡大と同じ方式）。 */
+body.aiming #reticle{color:var(--hud-amber);width:58px;height:58px;margin:-29px 0 0 -29px}
+body.aiming #reticle .rr{opacity:.95}
+/* ページを読んでいる間は消す。本文の真ん中に照準が重なって邪魔になるうえ、
+   ページの面しか狙えない状態なので出しておく意味がない。
+   表示側(body.touch.cockpit #reticle)より詳細度を1つ高くして確実に打ち消す。 */
+body.touch.cockpit.panel-open #reticle{display:none}
+
+/* ページを開いている間もカーソルは照準のまま（ページの面も撃てる） */
+
+/* ---------------------------------------------------------
+   ページ本体
+   ---------------------------------------------------------
+   以前はCSS3Dで3D空間に置いていたが、寄る間の拡大縮小で全画面ぶんの
+   文字が毎フレーム描き直され、スマホで固まった。いまは常に等倍の
+   固定オーバーレイで、拡大縮小は一切しない（動く演出はWebGLの枠が担当）。
+   幅・高さはコックピット枠の内寸(px)をJSがセットする。
+   --------------------------------------------------------- */
+#panel.holo{
+  position:fixed;
+  inset:auto;right:auto;bottom:auto;
+  left:50%;top:50%;
+  z-index:8100;
+  padding:2.2rem clamp(1rem,3vw,2.6rem);
+  background:linear-gradient(160deg,rgba(11,16,26,.92),rgba(8,13,22,.82));
+  border:1px solid var(--theme);
+  box-shadow:0 0 60px -10px var(--theme), inset 0 0 60px rgba(0,255,204,.06);
+  backdrop-filter:none;                 /* 全画面のぼかしは重いので使わない */
+  pointer-events:auto;
+  /* 縦スクロール専用。overflow-y だけを auto にすると overflow-x は auto に
+     計算され、はみ出した装飾（.sec-wm の巨大な透かし、.showcase の 100vw）が
+     そのまま横スクロールになって指に反応してしまう。x は hidden で閉じ、
+     さらに touch-action でブラウザに「縦のなぞりだけ拾え」と伝える
+     （拡大表示は残したいので pinch-zoom は許可する）。 */
+  overflow-y:auto;overflow-x:hidden;
+  overscroll-behavior-y:contain;overscroll-behavior-x:none;
+  touch-action:pan-y pinch-zoom;
+  /* 出入りは中央固定のまま、わずかな拡縮と透明度だけ（GPUで済む）。
+     寄っていく動きを持たないので、切り替えは短くきびきびと。 */
+  transform:translate(-50%,-50%) scale(.985);
+  transition-duration:.26s;
+}
+/* 中央寄せを保ったまま表示する。#panel.on（transform:none）より
+   クラス1つぶん詳細度が高いので、並び順によらずこちらが勝つ。 */
+#panel.holo.on{transform:translate(-50%,-50%) scale(1)}
+/* ホログラム感（走査線＋上端の発光エッジ） */
+#panel.holo::before{
+  content:"";position:absolute;inset:0;pointer-events:none;z-index:5;
+  background:repeating-linear-gradient(to bottom,rgba(0,255,204,.05) 0 1px,transparent 1px 4px);
+}
+#panel.holo::after{
+  content:"";position:absolute;left:-1px;right:-1px;top:-1px;height:3px;pointer-events:none;
+  background:var(--hud-cyan);box-shadow:0 0 18px var(--hud-cyan);
+}
+/* 閉じるとき。画面が一度だけ強く光って、そのまま消える。
+   破片は3D側が散らすので、DOM側は引っぱらずに短く終わらせる。 */
+#panel.shatter{
+  animation:panelShatter .16s linear forwards;
+  pointer-events:none;
+}
+@keyframes panelShatter{
+  0%  {opacity:1;filter:brightness(2.6) saturate(0)}
+  30% {opacity:.9;filter:none}
+  100%{opacity:0;filter:none}
+}
+#panel.holo .container{width:min(1240px,100%)}
+#panel.holo .sec{padding:2.2rem 0}
+
+/* 「サイトを壊していく」演出（試験実装）。ページ面を繰り返し撃つと
+   main.js が #panel に dmg-1〜3 を順に付け、ひびが濃く・画面が荒れて
+   いく。dmg-3（撃破直前）は赤みを足して危機感を出す。撃破すると
+   #panel-cracks は breakPanel() 側でクラスをリセットし、既存の
+   #panel.shatter（崩落）演出にそのままつながる。 */
+#panel-cracks{
+  position:absolute;inset:0;z-index:6;pointer-events:none;opacity:0;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 300'%3E%3Cg fill='none' stroke='%23eafcff' stroke-width='1.6' stroke-linecap='round' opacity='.9'%3E%3Cpath d='M60 40 L120 90 L100 160 L140 220 L92 280'/%3E%3Cpath d='M300 28 L262 96 L322 150 L280 210 L330 268'/%3E%3Cpath d='M204 8 L190 80 L232 140 L180 200 L212 290'/%3E%3Cpath d='M12 152 L70 140 L50 190 L102 180'/%3E%3Cpath d='M388 118 L340 140 L362 190 L320 202'/%3E%3C/g%3E%3C/svg%3E");
+  background-size:cover;mix-blend-mode:screen;transition:opacity .2s;
+}
+#panel.dmg-1 #panel-cracks{opacity:.28}
+#panel.dmg-2 #panel-cracks{opacity:.58;filter:contrast(1.25)}
+#panel.dmg-3 #panel-cracks{opacity:.92;filter:contrast(1.5) saturate(1.4)}
+#panel.dmg-3 #panel-cracks::before{
+  content:"";position:absolute;inset:0;
+  background:radial-gradient(ellipse at center,rgba(255,45,60,.28),transparent 70%);
+  animation:emergencyPulse .4s steps(2,end) infinite;
+}
+@media (prefers-reduced-motion:reduce){#panel.dmg-3 #panel-cracks::before{animation:none;opacity:.7}}
+
+/* 実サイトの要素そのものを撃ったときの汎用ダメージ表現（試験実装）。
+   main.js の strikeSite() が任意の要素に付け外しする。その要素が
+   独自に transform を使っていても壊さないよう、filter / clip-path /
+   opacity だけで表現する（#panel.shot と同じ方針）。
+   2026-09-11: 「破壊エフェクトをよりダイナミックに」（依頼）に応じて、
+   1発目の一瞬のひるみ・2発目の激しい乱れ・3発目（破壊）の多段クラッシュ
+   をそれぞれ段階がはっきり分かるよう強める。transformを使わない制約は
+   そのまま守っている。 */
+.krc-dmg-1{filter:brightness(1.5) contrast(1.15) saturate(.7);animation:krcFlinch .16s steps(2,end)}
+@keyframes krcFlinch{
+  0%  {clip-path:inset(0);filter:brightness(2.4) saturate(0)}
+  50% {clip-path:inset(0 2.4% 0 0)}
+  100%{clip-path:inset(0)}
+}
+.krc-dmg-2{
+  filter:brightness(1.7) contrast(1.35) saturate(.3) hue-rotate(-8deg);
+  animation:krcShake .34s steps(3,end);
+}
+@keyframes krcShake{
+  0%  {clip-path:inset(0);filter:brightness(2.6) contrast(1.6) saturate(0)}
+  20% {clip-path:inset(0 0 0 3.2%);filter:brightness(1.2) hue-rotate(12deg)}
+  40% {clip-path:inset(0 3.6% 0 0);filter:brightness(2) hue-rotate(-16deg)}
+  60% {clip-path:inset(2.4% 0 0 0);filter:brightness(1.1)}
+  80% {clip-path:inset(0 0 2.4% 0);filter:brightness(1.9) saturate(.1)}
+  100%{clip-path:inset(0)}
+}
+.krc-broken{animation:krcBreak .68s cubic-bezier(.4,0,.7,1) forwards;pointer-events:none}
+@keyframes krcBreak{
+  0%  {filter:brightness(3.2) contrast(1.6) saturate(0);opacity:1;clip-path:inset(0)}
+  10% {filter:brightness(.4) saturate(0);clip-path:inset(0)}
+  18% {filter:brightness(2.8) saturate(0);clip-path:polygon(0 0,100% 0,100% 100%,0 100%)}
+  32% {filter:brightness(1) saturate(.4) hue-rotate(18deg);clip-path:polygon(0 0,100% 0,100% 34%,62% 40%,58% 100%,0 100%)}
+  50% {filter:brightness(1.4) contrast(1.5);clip-path:polygon(0 0,38% 0,44% 28%,100% 24%,100% 66%,54% 62%,50% 100%,0 100%)}
+  68% {filter:brightness(.7) contrast(1.7) saturate(.2);clip-path:polygon(0 0,22% 0,18% 38%,66% 34%,60% 100%,0 100%)}
+  84% {filter:brightness(.4) contrast(2);clip-path:polygon(0 0,10% 0,8% 60%,30% 58%,26% 100%,0 100%)}
+  100%{opacity:0;filter:brightness(.15);clip-path:inset(0 0 100% 0)}
+}
+@media (prefers-reduced-motion:reduce){
+  .krc-dmg-1{animation:none}
+  .krc-dmg-2{animation:none}
+  .krc-broken{animation:none;opacity:0;transition:opacity .2s}
+}
+
+/* 2026-09-17更新:「文は1行ずつ／ガラスのように割れてほしい」「ただの黒い
+   四角で隠しているだけになっている」（依頼）。main.js の strikeTextLine()
+   が見出し・段落・リスト項目・チャット文の「今折り返って見えている1行」を
+   測って呼ぶ。1〜2発目はクロス状のひび割れフラッシュ（要素自体はまだ無傷）。
+   3発目（破壊）で、色付きの板を上から重ねるのではなく main.js が
+   その行の“本物のテキスト”をRangeで抜き出し(.krc-shatter-text)、
+   透明度とフィルターだけでその場でフッと消す（板を敷いていた前バージョンの
+   置き換え）。ガラス片(.krc-shard、下の#fx-layer内)を同時に飛ばして
+   割れた質感を足す。 */
+.krc-line-flash{
+  position:fixed;z-index:8190;pointer-events:none;
+  background:
+    repeating-linear-gradient(115deg,rgba(255,255,255,.95) 0 1.5px,transparent 1.5px 26px),
+    repeating-linear-gradient(25deg,rgba(0,255,204,.6) 0 1.5px,transparent 1.5px 34px);
+  mix-blend-mode:screen;
+  animation:krcLineFlash .24s steps(2,end) forwards;
+}
+@keyframes krcLineFlash{
+  0%  {opacity:1;clip-path:inset(0)}
+  55% {opacity:.85;clip-path:inset(0 18% 0 0)}
+  100%{opacity:0;clip-path:inset(0)}
+}
+/* 撃ち抜かれた行の実テキスト（main.jsがRangeで抜き出してこのspanに包む）。
+   transformは使わない＝消えたあともgetClientRects()のジオメトリが
+   変わらず、他の行の当たり判定がズレない。白く弾けてから暗く滲んで消える。 */
+.krc-text-done{cursor:default}
+.krc-shatter-text{display:inline-block}
+.krc-shatter-text.go{animation:krcTextShatter .5s var(--ease-out) forwards}
+@keyframes krcTextShatter{
+  0%  {opacity:1;filter:brightness(1) blur(0)}
+  15% {opacity:1;filter:brightness(3.2) contrast(1.6) blur(0)}
+  45% {opacity:.55;filter:brightness(1.3) blur(1.5px)}
+  100%{opacity:0;filter:brightness(.25) blur(4px);visibility:hidden}
+}
+/* ガラス片。#fx-layer i の共通ルール(position:absolute等)に相乗りし、
+   ここでは見た目とアニメーションだけ足す。形はJS側でclip-pathをランダムな
+   四角形にして毎回違う破片に見せている（fxLayer基準のleft/topはJSで指定）。 */
+#fx-layer .krc-shard{
+  background:linear-gradient(135deg,rgba(255,255,255,.92),rgba(0,255,204,.22) 55%,rgba(0,255,204,.05));
+  box-shadow:inset 0 0 4px rgba(255,255,255,.7),0 0 8px rgba(0,255,204,.45);
+  animation:krcShardFly .7s var(--ease-out) forwards;
+}
+@keyframes krcShardFly{
+  0%  {transform:translate(0,0) rotate(0deg) scale(1);opacity:1}
+  100%{transform:translate(var(--dx),var(--dy)) rotate(var(--rot)) scale(.4);opacity:0}
+}
+@media (prefers-reduced-motion:reduce){
+  .krc-line-flash{animation:none;opacity:0}
+  .krc-shatter-text.go{animation:none;opacity:0;visibility:hidden}
+  #fx-layer .krc-shard{animation:none;opacity:0}
+}
+
+/* --- ページ見出し（ブラウズ／コックピット共用） --- */
+.page-head{position:relative;padding:.4rem 0 1.6rem;margin-bottom:.6rem;border-bottom:1px solid var(--theme-line)}
+.page-head .page-title{
+  font-family:var(--font-head);font-weight:700;text-transform:uppercase;
+  font-size:clamp(2rem,5vw,3.6rem);line-height:1;letter-spacing:.02em;margin:.5rem 0 .5rem;
+}
+.page-head .page-title .dot{color:var(--hud-cyan)}
+.page-head .page-title .jp{
+  display:block;font-family:var(--font-body);font-weight:700;   /* 900 は配信していない */
+  font-size:.42em;letter-spacing:0;color:var(--ink);margin-top:.35rem;
+}
+.page-head .sec-wm{top:-.3em}
+
+/* 下層ページでは巨大ヒーローとメニューカードを出さない。
+   ヒーローは #tpl-home の中にあり、下層ページでは描かれないので display:none は
+   不要になった（以前あった body.subpage #browse .view は対象を失っている）。 */
+body.subpage #browse-body{padding-top:clamp(6.5rem,13vh,9rem)}
+
+/* ---------------------------------------------------------
+   搭乗中のホーム
+   ---------------------------------------------------------
+   ホームの中身はブラウズでもパネルでも同じ（#tpl-home）。違うのは搭乗ボタンだけ。
+   すでに乗っている機体に、乗っている最中にもう一度乗る導線は出さない。
+   3Dが読めない環境（body.no-board）でも同じく隠す。 */
+body.cockpit .board-row,
+body.boarding .board-row,
+body.no-board .board-row{display:none}
+
+/* パネルはビューポートより狭いので、ヒーローの上下余白（ヘッダー避けの
+   clamp(7rem,14vh,10rem)）をそのまま持ち込むと頭が見えない。中では詰める。 */
+#panel .view{padding:.4rem 0 1.2rem}
+#panel .display{font-size:clamp(2.2rem,5.8vw,4rem)}
+
+/* ページの下地（.holo が付く前提の既定値） */
+#panel{
+  position:fixed;z-index:72;
+  top:calc(var(--frame-t) + 2vh);bottom:calc(var(--frame-b) + 2vh);
+  left:calc(var(--frame-x) + 2vw);right:calc(var(--frame-x) + 2vw);
+  /* .holo と同じく縦だけ（ブラウズ側から開いたときの下地） */
+  overflow-y:auto;overflow-x:hidden;
+  overscroll-behavior-y:contain;overscroll-behavior-x:none;
+  touch-action:pan-y pinch-zoom;
+  padding:1.8rem clamp(1rem,3vw,2.2rem);
+  background:linear-gradient(160deg,rgba(11,16,26,.88),rgba(11,16,26,.74));
+  backdrop-filter:blur(3px);
+  border:1px solid var(--theme);
+  clip-path:polygon(0 0,calc(100% - 22px) 0,100% 22px,100% 100%,22px 100%,0 calc(100% - 22px));
+  opacity:0;visibility:hidden;transform:translateY(24px) scale(.985);
+  transition:opacity .5s var(--ease-out),transform .5s var(--ease-out),visibility .5s;
+}
+#panel.on{opacity:1;visibility:visible;transform:none}
+/* バーは縦の細い1本だけ。width は縦バーの太さにしか効かないので、横バーは
+   height:0 と :horizontal で別に潰す。overflow-x:hidden にしても、いちど
+   ::-webkit-scrollbar を書いた要素は横のトラックだけ描き残すことがある。 */
+#panel::-webkit-scrollbar{width:6px;height:0}
+#panel::-webkit-scrollbar:horizontal{display:none;height:0}
+#panel::-webkit-scrollbar-corner{background:transparent}
+#panel::-webkit-scrollbar-thumb{background:var(--hud-cyan)}
+#panel .sec{padding:1rem 0}
+#panel .sec-wm{font-size:clamp(3rem,10vw,7rem)}
+/* ヒーローの全幅バナーは「ビューポート幅まで広げる」書き方（width:100vw と
+   margin-inline:calc(50% - 50vw)）なので、ブラウズ画面ではぴったり合うが、
+   ビューポートより狭い #panel の中では左右にはみ出す。ページとして開いた
+   ときは枠の内側までで止め、はみ出し＝横スクロールの種を作らない。 */
+#panel .showcase{width:auto;margin-inline:0}
+#panel-close{
+  position:sticky;top:0;float:right;z-index:10;
+  display:grid;place-items:center;width:46px;height:46px;
+  border:1px solid var(--hud-amber);color:var(--hud-amber);font-size:1.3rem;line-height:1;
+  background:rgba(10,15,25,.94);box-shadow:0 0 18px -6px var(--hud-amber);
+}
+#panel-close:hover{background:var(--hud-amber);color:#04060c}
+
+/* 搭乗シーケンス（乗り込む映像は見せず、暗転で視点を入れ替えるだけ） */
+#board{position:fixed;inset:0;z-index:78;pointer-events:none;display:grid;place-items:center;background:#04060b;opacity:0;transition:opacity .28s linear}
+#board.on{opacity:1}
+#board p{font-family:var(--font-mono);font-size:.8rem;letter-spacing:.32em;color:var(--hud-cyan);text-align:center;text-transform:uppercase;text-shadow:0 0 14px rgba(0,255,204,.5)}
+
+/* 緊急発進の予兆（試験実装）。搭乗ボタンを押した瞬間、#board（暗転）の
+   手前で一瞬だけ赤く点滅させてから通常の搭乗シーケンス(#board)に
+   引き継ぐ。main.js の boardWithBreak() が .on を付け外しする。 */
+#emergency{
+  position:fixed;inset:0;z-index:79;pointer-events:none;display:grid;place-items:center;
+  background:radial-gradient(ellipse at center,rgba(255,45,60,.4),rgba(255,45,60,.06) 60%,transparent 78%);
+  opacity:0;
+}
+#emergency.on{opacity:1;animation:emergencyPulse .5s steps(2,end) infinite}
+#emergency p{
+  font-family:var(--font-mono);font-size:clamp(1.1rem,4.5vw,1.8rem);letter-spacing:.34em;
+  color:#ff3b46;text-shadow:0 0 20px rgba(255,45,60,.85);text-transform:uppercase;
+}
+@keyframes emergencyPulse{0%,100%{opacity:.3}50%{opacity:1}}
+@media (prefers-reduced-motion:reduce){#emergency.on{animation:none;opacity:.75}}
+
+/* =========================================================
+   サイト本体の破壊演出（試験実装）
+   ---------------------------------------------------------
+   #emergencyが出るのと同時に body.site-breaking が付く。狙いは
+   「いま見えているこのプロモサイトそのもの（#browse＝ヘッダー・ヒーロー
+   などの本物のDOM）が裂けて落ちていく」こと。#panelのように別要素を
+   壊すのではなく、#browse自身にclip-path/transform/filterのアニメを
+   直接かけている。既存の body.boarding #browse{opacity:0;blur}（content.css）
+   が後を引き継いで完全に消すので、ここでは崩れ始めだけ作ればよい。
+   ========================================================= */
+#site-crack{
+  position:fixed;inset:0;z-index:75;pointer-events:none;opacity:0;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 600'%3E%3Cg fill='none' stroke='%23eafcff' stroke-width='2' stroke-linecap='round' opacity='.92'%3E%3Cpath d='M400 0 L360 120 L440 200 L380 320 L460 420 L400 600'/%3E%3Cpath d='M400 0 L520 90 L470 210 L600 260 L560 400 L680 460 L640 600'/%3E%3Cpath d='M400 0 L280 100 L330 220 L180 260 L230 400 L100 470 L60 600'/%3E%3Cpath d='M0 260 L140 250 L120 320 L220 330'/%3E%3Cpath d='M800 300 L660 290 L690 360 L580 370'/%3E%3C/g%3E%3C/svg%3E");
+  background-size:cover;mix-blend-mode:screen;
+}
+body.site-breaking #site-crack{animation:siteCrackFlash 1.05s cubic-bezier(.3,0,.6,1) forwards}
+@keyframes siteCrackFlash{
+  0%  {opacity:0}
+  12% {opacity:.9}
+  30% {opacity:.5}
+  45% {opacity:1}
+  70% {opacity:.8}
+  100%{opacity:0}
+}
+/* 実際に見えているヘッダー・ヒーローなど本物のDOM（#browse）を、
+   ジグザグのclip-pathで刻みながら揺らし、最後は真っ黒に落として消す。
+   #panel（core-3d.css内、別の演出）と違い transform を #browse は
+   他に使っていないので、ここでは自由に揺らしてよい。 */
+@keyframes siteBreakTear{
+  0%  {clip-path:polygon(0 0,100% 0,100% 100%,0 100%);transform:translate(0,0) rotate(0);filter:brightness(1) contrast(1) saturate(1)}
+  14% {filter:brightness(2.4) contrast(1.7) saturate(0);transform:translate(6px,-3px)}
+  30% {clip-path:polygon(0 0,100% 0,100% 38%,55% 42%,60% 58%,100% 55%,100% 100%,0 100%);filter:hue-rotate(25deg) brightness(1.3) saturate(.4);transform:translate(-5px,3px)}
+  50% {clip-path:polygon(0 0,42% 4%,48% 30%,100% 25%,100% 62%,58% 60%,52% 100%,0 100%);transform:translate(4px,14px) rotate(-.6deg);filter:brightness(1) saturate(1)}
+  72% {clip-path:polygon(0 0,30% 0,26% 40%,70% 36%,66% 100%,0 100%);transform:translate(-10px,70px) rotate(1.3deg);filter:brightness(.55) contrast(1.8)}
+  100%{clip-path:polygon(0 0,0 0,0 0,0 0);transform:translate(0,260px) rotate(2deg);opacity:0;filter:brightness(.15)}
+}
+body.site-breaking #browse,
+body.site-breaking .site-header{
+  animation:siteBreakTear 1.05s cubic-bezier(.4,0,.7,1) forwards;
+}
+/* ヘッダーは#browseより高い位置に固定されているぶん、少し遅らせて
+   千切れるタイミングをずらす（全部が同時に同じ動きだと単調になる）。 */
+body.site-breaking .site-header{animation-delay:.08s}
+@media (prefers-reduced-motion:reduce){
+  body.site-breaking #site-crack{animation:none;opacity:.5}
+  body.site-breaking #browse,
+  body.site-breaking .site-header{animation:none;opacity:0;transition:opacity .25s linear}
+}
+
+/* =========================================================
+   バイザー被膜
+   ---------------------------------------------------------
+   機体のスクリーン越しに外（とページ）を見ている、という画にするための層。
+   ページより前に置くので、開いているページの上にも薄く粒子と走査線が乗る。
+   読みづらいときは [V] / VISORボタンで外せる。
+   ========================================================= */
+#visor{position:fixed;inset:0;z-index:8300;pointer-events:none;opacity:0;transition:opacity .45s var(--ease-io)}
+body.cockpit #visor,body.boarding #visor{opacity:1}
+#visor span{position:absolute;inset:0;display:block}
+/* 粒子ノイズ：SVGのフラクタルノイズを敷き、位置をずらして「ざらつき」を出す */
+#visor .grain{
+  opacity:.13;mix-blend-mode:overlay;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+  animation:grain .5s steps(3,end) infinite;
+}
+@keyframes grain{
+  0%  {background-position:0 0}
+  33% {background-position:-38px 22px}
+  66% {background-position:26px -30px}
+  100%{background-position:0 0}
+}
+/* 走査線＋ごく淡い周辺減光（ブラウン管のスクリーンらしさ） */
+#visor .scan{
+  background:
+    repeating-linear-gradient(to bottom,rgba(0,0,0,.16) 0 1px,transparent 1px 3px),
+    radial-gradient(ellipse at center,transparent 52%,rgba(2,4,8,.55) 100%);
+}
+/* 全画面の合成レイヤーを毎秒何度も描き替えるのはスマホに重い。
+   タッチ端末では粒を止めて（＝静止したざらつき）走査線だけ生かす。 */
+@media (prefers-reduced-motion:reduce),(pointer:coarse){
+  #visor .grain{animation:none;mix-blend-mode:normal;opacity:.09}
+}
+
+/* 視界の左右に立つスケール目盛り */
+.visor-scale{position:absolute;top:22%;bottom:22%;width:34px;opacity:.5}
+.visor-scale.l{left:calc(var(--frame-x) + 1.2vw)}
+.visor-scale.r{right:calc(var(--frame-x) + 1.2vw)}
+.visor-scale::before{
+  content:"";position:absolute;inset:0;
+  background:repeating-linear-gradient(to bottom,var(--hud-cyan) 0 1px,transparent 1px 5px);
+  -webkit-mask-image:linear-gradient(to bottom,transparent,#000 18%,#000 82%,transparent);
+  mask-image:linear-gradient(to bottom,transparent,#000 18%,#000 82%,transparent);
+  opacity:.55;
+}
+.visor-scale.l::before{width:12px}
+.visor-scale.r::before{width:12px;left:auto;right:0}
+.visor-scale::after{
+  content:"";position:absolute;top:50%;width:22px;height:1px;margin-top:-.5px;
+  background:var(--hud-amber);box-shadow:0 0 8px var(--hud-amber);
+}
+.visor-scale.r::after{right:0}
+@media (max-width:900px){ .visor-scale{display:none} }
+
+/* =========================================================
+   射撃エフェクト（ページより手前のレイヤー）
+   ---------------------------------------------------------
+   ページは素のDOMとして画面の手前にあり、WebGLの光は裏に回ってしまう。
+   ページの面を撃ったときだけ、弾道・着弾・火花をここにDOMで描く。
+   ========================================================= */
+#fx-layer{position:fixed;inset:0;z-index:8200;pointer-events:none;overflow:hidden}
+#fx-layer i{position:absolute;display:block}
+/* 弾道：発射点から着弾点へ一本の光。伸びきってから消える */
+#fx-layer .beam{
+  height:3px;margin-top:-1.5px;transform-origin:0 50%;
+  background:linear-gradient(90deg,transparent,var(--theme) 18%,#fff 88%,#fff);
+  box-shadow:0 0 12px var(--theme),0 0 26px -4px var(--theme);
+  animation:beamShot .26s var(--ease-out) forwards;
+}
+@keyframes beamShot{
+  0%  {clip-path:inset(0 100% 0 0);opacity:1}
+  38% {clip-path:inset(0 0 0 0);opacity:1}
+  100%{clip-path:inset(0 0 0 0);opacity:0}
+}
+/* 着弾：白い閃光→テーマ色のリングが広がる */
+#fx-layer .burst{
+  width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;
+  background:radial-gradient(circle,#fff 0 30%,var(--theme) 45%,transparent 72%);
+  box-shadow:0 0 30px 6px var(--theme);
+  animation:burstHit .46s var(--ease-out) forwards;
+}
+@keyframes burstHit{
+  0%  {transform:scale(.3);opacity:1}
+  35% {transform:scale(3.4);opacity:.95}
+  100%{transform:scale(6.5);opacity:0}
+}
+/* 破壊の瞬間(big)だけ、閃光を一回り大きく長く見せる */
+#fx-layer .burst.big{
+  width:20px;height:20px;margin:-10px 0 0 -10px;
+  animation-name:burstHitBig;animation-duration:.6s;
+}
+@keyframes burstHitBig{
+  0%  {transform:scale(.3);opacity:1}
+  35% {transform:scale(5.2);opacity:1}
+  100%{transform:scale(9);opacity:0}
+}
+/* 2026-09-11追加: 破壊の瞬間だけ広がる衝撃波の輪（依頼：破壊エフェクトを
+   よりダイナミックに）。塗りつぶしではなく輪郭だけのリングにして、
+   火球・破片と重なっても画面が潰れて見えないようにしてある。 */
+#fx-layer .fx-ring{
+  width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;
+  border:2px solid #fff;box-shadow:0 0 18px 2px var(--theme);
+  animation:fxRingExpand .6s var(--ease-out) forwards;
+}
+@keyframes fxRingExpand{
+  0%  {transform:scale(.4);opacity:.9;border-color:#fff}
+  60% {opacity:.55;border-color:var(--theme)}
+  100%{transform:scale(9);opacity:0;border-color:var(--theme)}
+}
+@media (prefers-reduced-motion:reduce){#fx-layer .fx-ring{animation:none;opacity:0}}
+/* 飛び散る火花 */
+#fx-layer .spark{
+  width:3px;height:3px;margin:-1.5px 0 0 -1.5px;border-radius:50%;
+  background:#fff;box-shadow:0 0 8px var(--theme);
+  animation:sparkFly .52s var(--ease-out) forwards;
+}
+@keyframes sparkFly{
+  0%  {transform:translate(0,0) scale(1);opacity:1}
+  100%{transform:translate(var(--dx),calc(var(--dy) + 26px)) scale(.2);opacity:0}
+}
+/* 2026-09-10追加: 実サイトへの着弾を爆発らしくする（main.js の
+   siteHitFx()参照。依頼：「打った部分が爆破のエフェクトされるように」）。
+   上の.burst/.sparkはレーザーの着弾閃光（テーマ色）なので手を付けず、
+   火球・煙・破片をオレンジ〜赤で別途重ねる。.bigは3発目で実際に壊れる
+   瞬間だけに付き、一回り大きく長く見せる。 */
+#fx-layer .fx-fire{
+  width:28px;height:28px;margin:-14px 0 0 -14px;border-radius:50%;
+  background:radial-gradient(circle,#fff 0 10%,#ffd23b 26%,#ff6a1a 50%,transparent 72%);
+  box-shadow:0 0 44px 12px rgba(255,106,26,.75);
+  animation:fxFireHit .55s var(--ease-out) forwards;
+}
+#fx-layer .fx-fire.big{
+  width:52px;height:52px;margin:-26px 0 0 -26px;
+  box-shadow:0 0 76px 20px rgba(255,106,26,.85);
+  animation-duration:.7s;
+}
+@keyframes fxFireHit{
+  0%  {transform:scale(.3);opacity:1}
+  30% {transform:scale(1.6);opacity:1}
+  100%{transform:scale(3.4);opacity:0}
+}
+#fx-layer .fx-smoke{
+  width:9px;height:9px;margin:-4.5px 0 0 -4.5px;border-radius:50%;
+  background:radial-gradient(circle,rgba(90,90,90,.85),rgba(20,20,20,0) 72%);
+  animation:fxSmokeRise 1.05s var(--ease-out) forwards;
+}
+@keyframes fxSmokeRise{
+  0%  {transform:translate(0,0) scale(.6);opacity:.8}
+  100%{transform:translate(var(--dx),calc(var(--dy) - 42px)) scale(2.6);opacity:0}
+}
+#fx-layer .fx-debris{
+  width:5px;height:5px;margin:-2.5px 0 0 -2.5px;background:#2a1a10;
+  box-shadow:0 0 5px rgba(255,140,40,.7);
+  animation:fxDebrisFly .62s var(--ease-out) forwards;
+}
+@keyframes fxDebrisFly{
+  0%  {transform:translate(0,0) rotate(0deg);opacity:1}
+  100%{transform:translate(var(--dx),calc(var(--dy) + 50px)) rotate(320deg);opacity:0}
+}
+@media (prefers-reduced-motion:reduce){
+  #fx-layer .fx-fire,#fx-layer .fx-smoke,#fx-layer .fx-debris{animation:none;opacity:0}
+}
+/* 撃たれた瞬間、画面（ページ）が一瞬乱れる。
+   transform は中央寄せに使っているので触らない。 */
+#panel.shot{animation:panelShot .2s steps(2,end)}
+@keyframes panelShot{
+  0%  {filter:brightness(2.2) saturate(.3)}
+  40% {filter:none}
+  70% {filter:brightness(1.5) hue-rotate(20deg)}
+  100%{filter:none}
+}
+
+#noise{position:fixed;inset:0;z-index:74;pointer-events:none;opacity:0;mix-blend-mode:screen;background:repeating-linear-gradient(0deg,rgba(0,255,204,.12) 0 2px,transparent 2px 5px)}
+#noise.on{animation:noise .9s steps(8) 1}
+@keyframes noise{0%{opacity:.85}100%{opacity:0}}
+#flash{position:fixed;inset:0;z-index:76;pointer-events:none;background:var(--theme);opacity:0}
+#flash.on{animation:flash .6s var(--ease-out)}
+@keyframes flash{0%{opacity:.8}100%{opacity:0}}
+
+/* 搭乗ボタン(.board-btn)はヒーロー内のボタン(.btn.btn-hero)なので、見た目は
+   base.css のボタン定義に相乗りしている（ロボットアイコンの大きさだけ個別指定）。
+   表示制御は状況ごとに別の場所が持つ：
+   ・下層ページ … ヒーローごと描かれない（#tpl-home はホームでしか使わない）
+   ・搭乗中/演出中 … body.cockpit .board-row / body.boarding .board-row（上の「搭乗中のホーム」節）
+   ・3D不可 … body.no-board .board-row（同節。main.js の KRC.on3DFail が付ける）
+   ・起動中/オープニング … html.booting #browse / body.opening #browse（ui-fx.css） */
+
+#toast{
+  position:fixed;left:50%;bottom:8.5rem;transform:translateX(-50%) translateY(14px);z-index:85;
+  padding:.6rem 1.2rem;border:1px solid var(--hud-cyan);background:rgba(11,14,20,.94);
+  font-family:var(--font-mono);font-size:.74rem;letter-spacing:.14em;color:#fff;
+  opacity:0;transition:.5s var(--ease-out);pointer-events:none;
+  /* nowrap + ellipsis だと搭乗直後の操作説明が途中で切れて用をなさなかった。
+     折り返して最後まで読ませる。 */
+  max-width:min(92vw,44rem);text-align:center;line-height:1.7;
+}
+#toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+
